@@ -118,6 +118,36 @@ fn contradicts_episode(file: &DebridFile, episode: i64) -> bool {
     !declared.is_empty() && !declared.contains(&episode)
 }
 
+/// Ano de lançamento isolado no NOME do arquivo (19xx/20xx sem dígito colado:
+/// `1080p`/`x2160` não contam).
+fn file_year(path: &str) -> Option<u32> {
+    let name = base_name(path);
+    let bytes = name.as_bytes();
+    (0..bytes.len().saturating_sub(3)).find_map(|i| {
+        let window = &bytes[i..i + 4];
+        let digit = |b: &u8| b.is_ascii_digit();
+        let before = i == 0 || !digit(&bytes[i - 1]);
+        let after = bytes.get(i + 4).map_or(true, |b| !digit(b));
+        let century = window.starts_with(b"19") || window.starts_with(b"20");
+        (before && after && century && window.iter().all(digit))
+            .then(|| std::str::from_utf8(window).ok()?.parse().ok())
+            .flatten()
+    })
+}
+
+/// Todo vídeo tem ano e nenhum repete: uma obra por arquivo, não episódios
+/// (pack de série sem marcador repete o ano da temporada entre arquivos).
+fn one_year_per_file(videos: &[&DebridFile]) -> bool {
+    let mut years: Vec<u32> = Vec::with_capacity(videos.len());
+    for file in videos {
+        match file_year(&file.path) {
+            Some(year) if !years.contains(&year) => years.push(year),
+            _ => return false,
+        }
+    }
+    years.len() >= 2
+}
+
 fn episode_context(videos: &[&DebridFile]) -> EpisodeContext {
     let video_count = i64::try_from(videos.len()).unwrap_or(i64::MAX);
     let samples = videos
@@ -263,7 +293,12 @@ pub(super) fn pick_episode(
             .iter()
             .filter(|file| is_extra(&file.path) || is_extras_disc(&base_name(&file.path)))
             .count();
-        if no_season && extras_like.saturating_mul(2) >= videos.len() {
+        // Coleção de filmes: ninguém declara temporada e cada vídeo traz um ano
+        // DIFERENTE (uma obra por arquivo). "Jornada nas Estrelas (Todos os
+        // filmes 1979-2016)" listado para TNG S1E2 (2026-12-01) caía no "sem
+        // prova" abaixo e o stream morto voltava a cada abertura.
+        if no_season && (extras_like.saturating_mul(2) >= videos.len() || one_year_per_file(videos))
+        {
             return Some(outcome_episode(
                 Some(EpisodeEvidence {
                     wanted_season: season,

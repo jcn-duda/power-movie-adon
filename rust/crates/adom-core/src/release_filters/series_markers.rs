@@ -147,6 +147,9 @@ pub(super) fn movie_carries_series_marker(display: &str, names: &[String]) -> bo
 /// com o ano da estreia ou com faixa de anos a release fica. `dn` é o
 /// `magnetDisplayName` do item. Devolve `true` para REJEITAR.
 pub(super) fn series_release_looks_like_movie(title: &str, dn: &str, year: &str) -> bool {
+    if series_release_is_movie_collection(title, dn) {
+        return true;
+    }
     let premiere = first_year_in(year);
     if premiere == 0 {
         return false;
@@ -154,6 +157,39 @@ pub(super) fn series_release_looks_like_movie(title: &str, dn: &str, year: &str)
     let display = resolutions_stripped(&format!("{title} {dn}"));
     let years = standalone_years(&display);
     if years.len() != 1 || years[0] <= premiere + 1 {
+        return false;
+    }
+    if series_or_season_label_re()
+        .is_match(&display)
+        .expect("regex de rótulo amplo executa")
+    {
+        return false;
+    }
+    let parsed = parse_title_season_episode(&years_stripped(&display));
+    !(has_season_marker(&parsed) || parsed.complete)
+}
+
+/// `filmes`/`movies`/`films` como palavra: a release se declara coleção de
+/// FILMES ("Todos os filmes 1979-2016", "Movie Collection").
+fn movie_collection_word_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)(?:^|[^A-Za-z0-9_])(?:filmes|movies?|films)(?:[^A-Za-z0-9_]|$)")
+            .expect("regex de coleção de filmes compila")
+    })
+}
+
+/// Release que se declara coleção de FILMES e não traz pista nenhuma de série
+/// (temporada, episódio, pack, "série completa", rótulo "a série") não serve a
+/// busca por episódio. Caso medido (2026-12-01): "Jornada Nas Estrelas (Todos
+/// os filmes 1979-2016) Dublado", pronta na conta TorBox, entrava na lista de
+/// Star Trek: TNG S1E2 como "BR · TorBox" e o play morria em `episode_pick`
+/// 404. A faixa de anos escapa do `series_release_looks_like_movie` (que só
+/// condena UM ano) de propósito, por isso a guarda é a palavra explícita.
+/// Chamada por `series_release_looks_like_movie`. Devolve `true` para REJEITAR.
+fn series_release_is_movie_collection(title: &str, dn: &str) -> bool {
+    let display = resolutions_stripped(&format!("{title} {dn}"));
+    if !movie_collection_word_re().is_match(&display) {
         return false;
     }
     if series_or_season_label_re()

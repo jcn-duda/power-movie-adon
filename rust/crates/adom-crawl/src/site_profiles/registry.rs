@@ -193,6 +193,10 @@ fn build_nerdfilmes() -> SiteNetworkConfig {
             // WordPress; sitemap AIOSEO redireciona /sitemap_index.xml →
             // /sitemap.xml). Medido: sitemap OK e obra com 5 magnets no host novo.
             "cinetorrents.net",
+            // 2026-12-01: galaxyfilmes.org e cinetorrents.net → 301 →
+            // www.filmetorrentshd.net (mesmo WordPress, busca `/?s=` igual).
+            // Fora da lista, toda busca caía em `blocked_host` e o breaker abria.
+            "filmetorrentshd.net",
         ]),
         protector_suffixes: protector_suffixes(&[]),
         assert_only_suffixes: Vec::new(),
