@@ -205,3 +205,61 @@ async fn episode_aired_real_liga_a_guarda_de_pre_air() {
         "sem episodeAired a guarda não tem como rodar"
     );
 }
+
+fn stand_1994(year: &str, aired: &[(i64, i64, &str)]) -> MetaLookup {
+    let mut lookup = MetaLookup::empty("tt0108941", MediaType::Series);
+    lookup.meta_name = Some("The Stand".into());
+    lookup.year = Some(year.into());
+    lookup.names = vec!["The Stand".into(), "A Dança da Morte".into()];
+    for (season, episode, date) in aired {
+        lookup.episode_aired.push(EpisodeAired {
+            season: *season,
+            episode: *episode,
+            date: (*date).into(),
+        });
+    }
+    lookup
+}
+
+/// The Stand (1994): Cinemeta manda ano ÚNICO ("1994"). O fim da série sai do
+/// último episódio exibido e só os filtros veem a faixa fechada — o `year` cru
+/// (chave de cache) não muda.
+#[test]
+fn serie_encerrada_de_ano_unico_fecha_a_faixa_so_nos_filtros() {
+    let lookup = stand_1994(
+        "1994",
+        &[
+            (1, 1, "1994-05-08T00:00:00.000Z"),
+            (1, 4, "1994-05-12T00:00:00.000Z"),
+        ],
+    );
+    let meta = meta_from_lookup(&lookup, &query("tt0108941:1:1", "series"));
+    assert_eq!(meta.series_end_year, Some(1994));
+    assert_eq!(meta.filter_year_text(), "1994–1994");
+    assert_eq!(meta.year_text(), "1994");
+}
+
+#[test]
+fn sem_prova_de_fim_nao_ha_teto() {
+    let aired = [(1, 1, "2024-04-10T00:00:00.000Z")];
+    // Faixa aberta: em andamento.
+    let open = meta_from_lookup(
+        &stand_1994("2024–", &aired),
+        &query("tt0108941:1:1", "series"),
+    );
+    assert_eq!(open.series_end_year, None);
+    assert_eq!(open.filter_year_text(), "2024–");
+    // Episódio pedido fora das datas do Cinemeta: lista atrasada não vira teto.
+    let lag = meta_from_lookup(
+        &stand_1994("2024", &aired),
+        &query("tt0108941:3:1", "series"),
+    );
+    assert_eq!(lag.series_end_year, None);
+    // Faixa fechada já vem do catálogo: nada a acrescentar.
+    let closed = meta_from_lookup(
+        &stand_1994("2020–2021", &aired),
+        &query("tt0108941:1:1", "series"),
+    );
+    assert_eq!(closed.series_end_year, None);
+    assert_eq!(closed.filter_year_text(), "2020–2021");
+}

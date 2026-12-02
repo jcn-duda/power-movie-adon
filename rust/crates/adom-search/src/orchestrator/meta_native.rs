@@ -216,7 +216,31 @@ pub fn meta_from_lookup(lookup: &MetaLookup, req: &MetaQuery) -> SearchMeta {
         }),
         collection_root,
         episode_counts: lookup.episode_counts(),
+        series_end_year: ended_series_year(lookup, season, episode),
     })
+}
+
+/// Último ano exibido de série cujo catálogo traz ano ÚNICO (`"1994"`), sem
+/// faixa nem traço de "em andamento". Só com o episódio pedido presente nas
+/// datas do Cinemeta: lista atrasada (temporada nova ainda fora) não pode
+/// virar teto e cortar o post legítimo da temporada nova.
+fn ended_series_year(
+    lookup: &MetaLookup,
+    season: Option<i64>,
+    episode: Option<i64>,
+) -> Option<i64> {
+    let year = lookup.year.as_deref()?;
+    if !lookup.is_series() || year.contains(['–', '—', '-']) || first_year(year) == 0 {
+        return None;
+    }
+    let (season, episode) = season.zip(episode)?;
+    lookup.episode_aired_at(season, episode)?;
+    lookup
+        .episode_aired
+        .iter()
+        .map(|aired| first_year(&aired.date))
+        .filter(|y| *y != 0)
+        .max()
 }
 
 #[cfg(test)]

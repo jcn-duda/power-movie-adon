@@ -93,7 +93,8 @@ pub fn title_precision(tokens: &[String], wanted: &[String], cut_tail: bool) -> 
 
 /// `yearContradicts`: o ano do título contradiz o do catálogo? Filme aceita ±2
 /// com um ano; intervalo de anos precisa de um ano perto ou do catálogo dentro
-/// do intervalo; série só corta quando todos os anos são anteriores a −2.
+/// do intervalo; série corta quando todos os anos são anteriores a −2 ou, com
+/// fim explícito no catálogo (`"2008–2013"`), todos posteriores ao fim +2.
 pub fn year_contradicts(tokens: &[String], catalog_year: &str, series: bool) -> bool {
     let catalog = first_year_in(catalog_year);
     if catalog == 0 {
@@ -108,7 +109,15 @@ pub fn year_contradicts(tokens: &[String], catalog_year: &str, series: bool) -> 
         return false;
     }
     if series {
-        return years.iter().all(|y| *y < catalog - 2);
+        if years.iter().all(|y| *y < catalog - 2) {
+            return true;
+        }
+        // O ano do post de série é o da temporada, então qualquer ano depois
+        // da estreia passava — e o remake homônimo entrava na obra original
+        // (The Stand 1994 listava "1ª Temporada (2021)" do remake de 2020).
+        // Só série ENCERRADA tem teto: "2024–" (em andamento) não traz fim.
+        let end = series_end_year(catalog_year);
+        return end != 0 && years.iter().all(|y| *y > end + 2);
     }
     if years.len() == 1 {
         return (years[0] - catalog).abs() > 2;
@@ -120,6 +129,16 @@ pub fn year_contradicts(tokens: &[String], catalog_year: &str, series: bool) -> 
     let min = years.iter().copied().min().unwrap_or(catalog);
     let max = years.iter().copied().max().unwrap_or(catalog);
     catalog < min || catalog > max
+}
+
+/// Fim explícito da faixa do catálogo de série: o ÚLTIMO de dois ou mais anos
+/// (`"2008–2013"` → 2013). Ano único ou faixa aberta (`"2024–"`) → 0, sem teto.
+pub fn series_end_year(catalog_year: &str) -> i64 {
+    let years = standalone_years(catalog_year);
+    if years.len() < 2 {
+        return 0;
+    }
+    years.last().copied().unwrap_or(0)
 }
 
 /// `namedSequelContradicts`: sequela com ano exato diferente do catálogo. Pede

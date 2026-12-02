@@ -37,6 +37,7 @@ fn stub_meta() -> SearchMeta {
         multi_work_root: None,
         multi_work_query: None,
         episode_counts: Vec::new(),
+        series_end_year: None,
         is_demo: false,
     }
 }

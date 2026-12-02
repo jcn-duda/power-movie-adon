@@ -266,7 +266,7 @@ pub fn account_raw_items(
             ..RelevanceItem::default()
         })
         .collect();
-    let year = meta.year_text();
+    let year = meta.filter_year_text();
     let query = RelevanceQuery {
         names: &meta.names,
         year: &year,

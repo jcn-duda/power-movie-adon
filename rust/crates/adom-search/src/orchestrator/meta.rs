@@ -79,6 +79,10 @@ pub struct SearchMeta {
     pub multi_work_query: Option<String>,
     /// `[(temporada, episódios)]` do Cinemeta — 💾 de pack.
     pub episode_counts: Vec<(i64, i64)>,
+    /// Série encerrada com ano ÚNICO no catálogo (`"1994"`): ano do último
+    /// episódio exibido. Vira o fim da faixa só nos filtros de relevância
+    /// ([`SearchMeta::filter_year_text`]) — `year` segue cru na chave de cache.
+    pub series_end_year: Option<i64>,
     /// Instalação em modo demo (sem rede): filtro de título desligado.
     pub is_demo: bool,
 }
@@ -121,6 +125,7 @@ impl SearchMeta {
             multi_work_root: None,
             multi_work_query: None,
             episode_counts: Vec::new(),
+            series_end_year: None,
             is_demo: false,
         }
     }
@@ -131,6 +136,17 @@ impl SearchMeta {
             Value::String(s) => s.clone(),
             Value::Number(n) => n.to_string(),
             _ => String::new(),
+        }
+    }
+
+    /// Ano para os filtros de relevância: o texto cru e, em série encerrada
+    /// de ano único, a faixa fechada (`"1994–1994"`) — é o que deixa a regra de
+    /// ano de série cortar o remake homônimo posterior.
+    pub fn filter_year_text(&self) -> String {
+        let year = self.year_text();
+        match self.series_end_year {
+            Some(end) if !year.is_empty() => format!("{year}–{end}"),
+            _ => year,
         }
     }
 
@@ -309,6 +325,8 @@ pub fn meta_from_response(response: &MetaResponse, req: &MetaQuery) -> SearchMet
         }),
         collection_root,
         episode_counts: episode_counts(response.meta.as_ref()),
+        // Rota Node (replay congelado): o payload não traz datas por episódio.
+        series_end_year: None,
     })
 }
 

@@ -66,6 +66,7 @@ pub fn search_meta_from_fixture(v: &Value) -> Result<SearchMeta, SourceError> {
         multi_work_root: str_of(v, &["multi_work_root", "multiWorkRoot"]),
         multi_work_query: str_of(v, &["multi_work_query", "multiWorkQuery"]),
         episode_counts: Vec::new(),
+        series_end_year: None,
         is_demo: v
             .get("is_demo")
             .or_else(|| v.get("isDemo"))

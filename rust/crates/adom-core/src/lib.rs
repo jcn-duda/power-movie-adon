@@ -212,7 +212,7 @@ pub use short_name_tail::short_name_tail_contradicts;
 // ── matching_decisions ────────────────────────────────────────────────
 pub use matching_decisions::{
     adaptation_identity_contradicts, first_significant_token, live_action_year_contradicts,
-    named_sequel_contradicts, title_precision, year_contradicts,
+    named_sequel_contradicts, series_end_year, title_precision, year_contradicts,
 };
 
 // ── matching_tokens ───────────────────────────────────────────────────

@@ -294,7 +294,7 @@ impl Orchestrator {
         };
         BuildContext {
             names: meta.names.clone(),
-            year: meta.year_text(),
+            year: meta.filter_year_text(),
             alt_year: meta.alt_year.clone(),
             multi_work_root: meta.multi_work_root.clone(),
             season: meta.season,

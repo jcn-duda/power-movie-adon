@@ -27,6 +27,7 @@ pub(super) struct MetaParts {
     /// Raiz da coleção multiobra, já filtrada por ano conhecido.
     pub(super) collection_root: Option<String>,
     pub(super) episode_counts: Vec<(i64, i64)>,
+    pub(super) series_end_year: Option<i64>,
 }
 
 /// Títulos do TMDB na forma crua que o `ptTitleDual` consome.
@@ -57,6 +58,7 @@ pub(super) fn build_search_meta(parts: MetaParts) -> SearchMeta {
         titles,
         collection_root,
         episode_counts,
+        series_end_year,
     } = parts;
     let season_episode = json!({ "season": season, "episode": episode });
     let query =
@@ -108,6 +110,7 @@ pub(super) fn build_search_meta(parts: MetaParts) -> SearchMeta {
         multi_work_root,
         multi_work_query: collection_root,
         episode_counts,
+        series_end_year,
         is_demo: false,
     }
 }
