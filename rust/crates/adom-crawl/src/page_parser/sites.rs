@@ -154,6 +154,7 @@ const BLUDV_GATE_HOSTS: &[&str] = &[
     "bludvfilmes1.xyz",
     "bludvfilmes2.xyz",
     "bludv2.com",
+    "bludv3.com",
     "bludv.net",
     "bludv.xyz",
     "bludv.to",

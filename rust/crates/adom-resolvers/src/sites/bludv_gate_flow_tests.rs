@@ -15,6 +15,7 @@ enum Scenario {
     MultiRef,
     NoMagnet,
     DirectVoucher,
+    AcheOfertaVoucher,
     OtherHostCallback,
     ExpiredOnce,
     ExpiredAlways,
@@ -98,6 +99,10 @@ impl GateTransport for MockTransport {
                 Scenario::BadShortener => {
                     Some(Url::parse("https://evil.example.com/r/x?utm_content=1").unwrap())
                 }
+                Scenario::AcheOfertaVoucher => Some(
+                    Url::parse("https://acheoferta.com/r/b5c4e27cf903247b?utm_content=CODE123")
+                        .unwrap(),
+                ),
                 _ => Some(
                     Url::parse("https://valedesconto.shop/r/store?utm_content=CODE123").unwrap(),
                 ),
@@ -264,9 +269,13 @@ fn is_valid_magnet_uri_pub(m: &str) -> bool {
 /// em outro host do site. As duas derrubavam toda a cadeia.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn voucher_direto_e_callback_em_outro_host_pagam() {
-    for scenario in [Scenario::DirectVoucher, Scenario::OtherHostCallback] {
+    for (scenario, p) in [
+        (Scenario::DirectVoucher, "60011"),
+        (Scenario::OtherHostCallback, "60011"),
+        (Scenario::AcheOfertaVoucher, "60014"),
+    ] {
         let (t, _, _) = MockTransport::build(scenario);
-        let magnet = run_chain(t.as_ref(), &gate("60011"), &cfg(0)).await;
+        let magnet = run_chain(t.as_ref(), &gate(p), &cfg(0)).await;
         assert!(magnet.is_ok(), "{scenario:?}: {magnet:?}");
     }
 }

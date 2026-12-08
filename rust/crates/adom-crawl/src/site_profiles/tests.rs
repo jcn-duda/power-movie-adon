@@ -37,8 +37,12 @@ fn registry_tem_dominio_vivo_dos_profiles_ts() {
         ("nerdfilmes", "cinetorrents.net"),
         // 2026-12-01: galaxyfilmes.org/cinetorrents.net → 301 → filmetorrentshd.net.
         ("nerdfilmes", "filmetorrentshd.net"),
+        // 2026-12-08: filmetorrentshd.net → 301 → flixtorrentshd.org.
+        ("nerdfilmes", "flixtorrentshd.org"),
         ("bludv-cardigann", "bludvfilmes1.xyz"),
         ("bludv-cardigann", "bludvfilmes2.xyz"),
+        ("bludv-cardigann", "bludv2.com"),
+        ("bludv-cardigann", "bludv3.com"),
         ("torrentdosfilmesv2", "torrentdosfilmes-v2.xyz"),
         ("redetorrent-cardigann", "redetorrent.xyz"),
         ("apachetorrent-cardigann", "apachetorrents.com"),

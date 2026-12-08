@@ -151,6 +151,8 @@ fn build_bludv() -> SiteNetworkConfig {
             // (tema novo, sem desafio no fetch direto). Fora daqui o redirect
             // vira `blocked_host:bludv2.com` e o resolver inteiro cai em 502.
             "bludv2.com",
+            // 2026-12-08: bludv2.com → 301 → bludv3.com.
+            "bludv3.com",
             "bludv.net",
             "bludv.xyz",
             "bludv.to",
@@ -197,6 +199,9 @@ fn build_nerdfilmes() -> SiteNetworkConfig {
             // www.filmetorrentshd.net (mesmo WordPress, busca `/?s=` igual).
             // Fora da lista, toda busca caía em `blocked_host` e o breaker abria.
             "filmetorrentshd.net",
+            // 2026-12-08: filmetorrentshd.net → 301 → www.flixtorrentshd.org
+            // (mesmo WordPress, busca /?s= e sitemap AIOSEO).
+            "flixtorrentshd.org",
         ]),
         protector_suffixes: protector_suffixes(&[]),
         assert_only_suffixes: Vec::new(),

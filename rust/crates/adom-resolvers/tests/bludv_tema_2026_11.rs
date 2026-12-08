@@ -58,3 +58,22 @@ fn tema_antigo_continua_lido() {
     assert_eq!(posts.len(), 1);
     assert_eq!(posts[0].url, "https://bludvfilmes2.xyz/filme-x/");
 }
+
+#[test]
+fn busca_do_tema_com_header_post_cab() {
+    let html = r#"<article id="post-71106" class="post post-71106 type-post"><header class="post-cab"><h2 class="post-titulo"><a href="https://bludv2.com/coringa-delirio-a-dois-2024-29-10-2024/">Coringa: Delírio a Dois (2024) WEB-DL 720p/1080p/4K Dual Áudio</a></h2><p class="post-data"><span>Atualizado em <time datetime="2024-10-29T09:54:39-03:00">29 de outubro de 2024</time></span></p></header><div class="conteudo-post"><div class="bludv-post"><div class="bp-ficha"><div class="bp-campo bp-original"><b>Título Original<i class="bp-dp">:</i></b> <span class="bp-v">Joker: Folie à Deux</span></div></div></div></div></article>"#;
+    let entries = parse_search_entries(html, BASE);
+    assert_eq!(entries.len(), 1);
+    assert_eq!(
+        entries[0].post.url,
+        "https://bludv2.com/coringa-delirio-a-dois-2024-29-10-2024/"
+    );
+    assert_eq!(
+        entries[0].post.title,
+        "Coringa: Delírio a Dois (2024) WEB-DL 720p/1080p/4K Dual Áudio"
+    );
+    assert_eq!(
+        entries[0].original.as_deref(),
+        Some("Joker: Folie à Deux")
+    );
+}

@@ -202,11 +202,11 @@ static RE_POST: LazyLock<FancyRegex> = LazyLock::new(|| {
     .expect("cartão do bludv")
 });
 /// Tema de 2026-11 (bludv2.com): `<article class="post …">` com o título em
-/// `<h2 class="post-titulo"><a href>`. O layout antigo não existe mais lá, e
-/// sem esta segunda forma a busca devolvia 0 posts com o site no ar.
+/// `<h2 class="post-titulo"><a href>` (desde 2026-12 envolvido em `<header class="post-cab">`).
+/// O layout antigo não existe mais lá, e sem esta segunda forma a busca devolvia 0 posts com o site no ar.
 static RE_POST_ARTICLE: LazyLock<FancyRegex> = LazyLock::new(|| {
     FancyRegex::new(
-        r#"<article\b[^>]*\bclass="post\b[^"]*"[^>]*>\s*<h2 class="post-titulo">\s*<a\s+[^>]*?href=(["'])([^"']+)\1[^>]*>([\s\S]*?)</a>"#,
+        r#"<article\b[^>]*\bclass="post\b[^"]*"[^>]*>\s*(?:<header\b[^>]*>\s*)?<h2 class="post-titulo">\s*<a\s+[^>]*?href=(["'])([^"']+)\1[^>]*>([\s\S]*?)</a>"#,
     )
     .expect("artigo do bludv")
 });

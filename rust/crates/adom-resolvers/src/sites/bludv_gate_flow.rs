@@ -10,7 +10,8 @@ use url::Url;
 
 use super::gate_links::{in_gate_hosts, is_gate_url, safe_gate_url};
 use super::gate_transport::{
-    at_regex, check_allowed, FlareGetResult, GateError, GateResult, GateTransport, UrlGuard,
+    at_regex, check_allowed, is_voucher_url, FlareGetResult, GateError, GateResult, GateTransport,
+    UrlGuard,
 };
 
 /// Cache de sucesso (30 min). Falha NUNCA entra aqui.
@@ -115,15 +116,13 @@ async fn try_chain(
         .follow_text(landing.url.as_str(), &*jump_guard)
         .await?;
     let xg_guard = at_regex("x.gd", r"^/");
-    let voucher_guard = at_regex("valedesconto.shop", r"^/r/.+");
-    let promo_voucher = at_regex("valedesconto.shop", r"^/r/.+");
-    let exit_guard = move |u: &Url| xg_guard(u) || promo_voucher(u);
+    let exit_guard = move |u: &Url| xg_guard(u) || is_voucher_url(u);
     let exit = href_of(&promo_html, landing.url.as_str(), &exit_guard)?;
 
     // 3. A promo publica o encurtador OU, desde 2026-11, o voucher direto:
     // só x.gd pede o redirect manual.
     let exit_url = Url::parse(&exit).map_err(|_| GateError::refused("saida invalida"))?;
-    let voucher = if voucher_guard(&exit_url) {
+    let voucher = if is_voucher_url(&exit_url) {
         exit_url
     } else {
         transport
@@ -132,7 +131,7 @@ async fn try_chain(
             .location
             .ok_or_else(|| GateError::refused("sem location"))?
     };
-    if !voucher_guard(&voucher) {
+    if !is_voucher_url(&voucher) {
         return Err(GateError::refused("saida do encurtador invalida"));
     }
     let codes: Vec<String> = voucher
