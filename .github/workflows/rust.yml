@@ -83,8 +83,10 @@ jobs:
       - name: Oráculo dos parsers (TypeScript do branch esm)
         working-directory: .
         run: |
-          git fetch --depth=1 origin esm
-          git worktree add ../adom-esm FETCH_HEAD
+          # A branch esm foi aposentada (2026-12-09); o oráculo vive na tag
+          # `oraculo-esm`, congelada no último commit dela.
+          git fetch --depth=1 origin tag oraculo-esm
+          git worktree add ../adom-esm oraculo-esm
           cd ../adom-esm && npm ci && npm run build
 
       - name: Goldens dos parsers contra o TypeScript do esm
