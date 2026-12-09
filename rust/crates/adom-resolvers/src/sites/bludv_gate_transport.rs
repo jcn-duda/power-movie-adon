@@ -37,8 +37,14 @@ pub type GateResult<T> = Result<T, GateError>;
 
 // --- Hosts de anuncio ---
 
-static AD_HOSTS: LazyLock<Vec<&'static str>> =
-    LazyLock::new(|| vec!["promobr.online", "x.gd", "valedesconto.shop", "acheoferta.com"]);
+static AD_HOSTS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    vec![
+        "promobr.online",
+        "x.gd",
+        "valedesconto.shop",
+        "acheoferta.com",
+    ]
+});
 
 pub fn is_ad_host(host: &str) -> bool {
     AD_HOSTS.contains(&host)
@@ -46,7 +52,10 @@ pub fn is_ad_host(host: &str) -> bool {
 
 pub fn is_voucher_url(url: &Url) -> bool {
     matches!(url.host_str(), Some("valedesconto.shop" | "acheoferta.com"))
-        && url.path().strip_prefix("/r/").is_some_and(|rest| !rest.is_empty())
+        && url
+            .path()
+            .strip_prefix("/r/")
+            .is_some_and(|rest| !rest.is_empty())
 }
 
 pub const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
@@ -128,10 +137,18 @@ mod tests {
 
     #[test]
     fn is_voucher_url_aceita_hosts_de_voucher() {
-        assert!(is_voucher_url(&Url::parse("https://valedesconto.shop/r/abc?utm_content=1").unwrap()));
-        assert!(is_voucher_url(&Url::parse("https://acheoferta.com/r/abc?utm_content=1").unwrap()));
-        assert!(!is_voucher_url(&Url::parse("https://acheoferta.com/r/").unwrap()));
-        assert!(!is_voucher_url(&Url::parse("https://evil.com/r/abc").unwrap()));
+        assert!(is_voucher_url(
+            &Url::parse("https://valedesconto.shop/r/abc?utm_content=1").unwrap()
+        ));
+        assert!(is_voucher_url(
+            &Url::parse("https://acheoferta.com/r/abc?utm_content=1").unwrap()
+        ));
+        assert!(!is_voucher_url(
+            &Url::parse("https://acheoferta.com/r/").unwrap()
+        ));
+        assert!(!is_voucher_url(
+            &Url::parse("https://evil.com/r/abc").unwrap()
+        ));
     }
 
     #[test]

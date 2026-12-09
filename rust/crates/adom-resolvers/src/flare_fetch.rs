@@ -69,6 +69,12 @@ impl ResolverProfile {
         };
         match fetch_text_crawl_accept(url, &deps, accept).await {
             Ok(body) => {
+                // Parking page no domínio ATIVO: 200 com lista vazia manteria o
+                // indexer `online` e o breaker fechado para sempre.
+                if let Some(msg) = crate::parked_guard::parked_error(&body, url) {
+                    self.account_failure(&msg).await;
+                    return Err(msg);
+                }
                 self.selector.note_success();
                 Ok(body)
             }

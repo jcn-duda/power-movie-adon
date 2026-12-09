@@ -93,6 +93,11 @@ async fn fetch_home(profile: &ResolverProfile) -> Result<(String, String), Strin
     }
     let cookie = session_cookie(&res);
     let html = res.text().await.map_err(|e| e.to_string())?;
+    // Parking page no domínio ativo: sem a guarda, um parker com caixa de busca
+    // (`OPEN_SEARCH`) viraria sessão válida e a busca responderia 200 vazio.
+    if let Some(msg) = crate::parked_guard::parked_error(&html, &url) {
+        return Err(msg);
+    }
     Ok((html, cookie))
 }
 
@@ -187,7 +192,13 @@ async fn fetch_search_html(profile: &ResolverProfile, query: &str) -> Result<Str
     if !res.status().is_success() {
         return Err(http_err(res.status()));
     }
-    res.text().await.map_err(|e| e.to_string())
+    let html = res.text().await.map_err(|e| e.to_string())?;
+    // Parking page no domínio ativo: 200 com lista vazia manteria o indexer
+    // `online` e o breaker fechado para sempre.
+    if let Some(msg) = crate::parked_guard::parked_error(&html, &profile.selector.url()) {
+        return Err(msg);
+    }
+    Ok(html)
 }
 
 /// `searchPosts` do Apache: busca com sessão → seleção → botões de cada post.

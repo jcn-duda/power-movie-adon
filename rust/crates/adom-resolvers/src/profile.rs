@@ -20,7 +20,7 @@ use reqwest::header::{HeaderMap, HeaderValue, SET_COOKIE};
 use url::Url;
 
 use crate::common::magnet;
-use crate::site_config::{build_candidates, host_of, network_config_for};
+use crate::site_config::{build_candidates, host_of, network_config_for, site_needs_session};
 
 /// Entradas máximas do cache de listagem por profile.
 pub const SEARCH_CACHE_LIMIT: usize = 60;
@@ -323,6 +323,12 @@ impl ResolverProfile {
                     self.account_failure(&msg).await;
                     return Err(msg);
                 }
+                // Parking page no domínio ATIVO: 200 com lista vazia manteria o
+                // indexer `online` e o breaker fechado para sempre.
+                if let Some(msg) = crate::parked_guard::parked_error(&response.body, url) {
+                    self.account_failure(&msg).await;
+                    return Err(msg);
+                }
                 self.selector.note_success();
                 self.harvest_cookies(&response.headers);
                 Ok(response.body)
@@ -357,12 +363,6 @@ impl ResolverProfile {
             session.harvest_from_headers(&header_map);
         }
     }
-}
-
-/// Sites que precisam de sessão: ApacheTorrent exige PHPSESSID + token
-/// (`apachetorrent.ts:12`). VacaTorrent usa cookies por *seed* (`vacatorrent.ts:285`).
-fn site_needs_session(site_name: &str) -> bool {
-    site_name.to_lowercase().contains("apache")
 }
 
 /// Hosts mortos do Vaca respondem 200 com "Novo Endereço" e não disparam

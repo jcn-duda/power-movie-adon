@@ -7,7 +7,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use reqwest::Client;
+use crate::resolver_parking::{looks_parked, PROBE_BODY_CAP};
+use reqwest::{Client, Response};
 use url::Url;
 
 /// User-Agent usado no probe (mesmo do TS `USER_AGENT`).
@@ -48,6 +49,13 @@ struct Inner {
     last_probe_at: Option<Instant>,
     /// Listener de mudança de domínio.
     change_listeners: Vec<ChangeListener>,
+}
+
+/// Trava o estado interno sem deixar um `PoisonError` derrubar o resolver: um
+/// panic em qualquer ponto que segure o lock viraria panic em TODA request
+/// seguinte. Mesmo padrão do vizinho `profile.rs`.
+fn lock(inner: &Mutex<Inner>) -> std::sync::MutexGuard<'_, Inner> {
+    inner.lock().unwrap_or_else(|p| p.into_inner())
 }
 
 /// Seletor de domínio com failover automático.
@@ -100,7 +108,7 @@ impl SiteSelector {
 
     /// Retorna o domínio ativo atual.
     pub fn url(&self) -> String {
-        self.inner.lock().unwrap().current.clone()
+        lock(&self.inner).current.clone()
     }
 
     /// Retorna todos os hosts candidatos (hostnames únicos, sem esquema).
@@ -120,13 +128,13 @@ impl SiteSelector {
     pub async fn note_failure(&self) -> String {
         // Incrementa contador.
         {
-            let mut inner = self.inner.lock().unwrap();
-            inner.consecutive_fails += 1;
+            let mut inner = lock(&self.inner);
+            inner.consecutive_fails = inner.consecutive_fails.saturating_add(1);
         }
 
         // Verifica se deve fazer probe.
         let should_probe = {
-            let inner = self.inner.lock().unwrap();
+            let inner = lock(&self.inner);
             if inner.consecutive_fails < self.fails_before_probe {
                 return inner.current.clone();
             }
@@ -139,71 +147,189 @@ impl SiteSelector {
         };
 
         if !should_probe {
-            return self.inner.lock().unwrap().current.clone();
+            return lock(&self.inner).current.clone();
         }
 
         // Faz probe.
-        if let Some(winner) = self.probe().await {
-            let mut inner = self.inner.lock().unwrap();
-            inner.last_probe_at = Some(Instant::now());
-            inner.consecutive_fails = 0;
+        let winner = self.probe().await;
+        self.apply_probe_result(winner)
+    }
 
-            if winner != inner.current {
-                let old = inner.current.clone();
-                inner.current = winner.clone();
-                // Notifica listeners fora do lock seria ideal, mas para
-                // simplicidade e segurança (evitar deadlock) notificamos aqui.
-                for listener in &inner.change_listeners {
-                    listener(&winner);
+    /// Aplica o resultado do probe: TTL, contador e troca de domínio.
+    ///
+    /// Sem vencedor o contador de falhas é PRESERVADO. O TTL de 30 min é fixado
+    /// nos DOIS braços, então preservar o contador não muda o silêncio dentro da
+    /// janela: o efeito aparece depois que ela expira — com o contador zerado o
+    /// seletor precisaria de 2 falhas novas para sondar, com ele preservado a
+    /// primeira já sonda. `None` ficou bem mais alcançável com a guarda de
+    /// parking (antes o probe quase sempre achava algum 2xx).
+    fn apply_probe_result(&self, winner: Option<String>) -> String {
+        let mut inner = lock(&self.inner);
+        inner.last_probe_at = Some(Instant::now());
+        match winner {
+            Some(winner) => {
+                inner.consecutive_fails = 0;
+                if winner != inner.current {
+                    let old = inner.current.clone();
+                    inner.current = winner.clone();
+                    // Notifica listeners fora do lock seria ideal, mas para
+                    // simplicidade e segurança (evitar deadlock) notificamos aqui.
+                    for listener in &inner.change_listeners {
+                        listener(&winner);
+                    }
+                    eprintln!("[{}] domínio ativo mudou: {} → {}", self.tag, old, winner);
                 }
-                eprintln!("[{}] domínio ativo mudou: {} → {}", self.tag, old, winner);
+                inner.current.clone()
             }
-            inner.current.clone()
-        } else {
-            let mut inner = self.inner.lock().unwrap();
-            inner.last_probe_at = Some(Instant::now());
-            inner.consecutive_fails = 0;
-            inner.current.clone()
+            None => {
+                eprintln!(
+                    "[{}] probe sem candidato vivo: mantendo {}",
+                    self.tag, inner.current
+                );
+                inner.current.clone()
+            }
         }
     }
 
     /// Registra sucesso: zera o contador de falhas consecutivas.
     pub fn note_success(&self) {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = lock(&self.inner);
         inner.consecutive_fails = 0;
     }
 
     /// Registra um callback para quando o domínio ativo mudar.
     pub fn on_domain_change(&self, listener: Box<dyn Fn(&str) + Send + Sync>) {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = lock(&self.inner);
         inner.change_listeners.push(listener);
     }
 
     /// Tenta cada candidato com `GET /?s=teste` e retorna o primeiro que
-    /// responder com status OK (2xx).
+    /// responder com status OK (2xx) **e não for página de domínio estacionado**.
+    ///
+    /// O corpo é lido de propósito: um domínio expirado também responde 200, e
+    /// sem a guarda o failover trocava de um site vivo para uma parking page —
+    /// 200 com lista vazia no resolver, `online` no gateway e breaker fechado.
     async fn probe(&self) -> Option<String> {
-        let client = Client::builder()
+        let client = match Client::builder()
             .timeout(Duration::from_millis(PROBE_TIMEOUT_MS))
             .build()
-            .ok()?;
-
-        for url in &self.candidates {
-            let probe_url = format!("{}/?s=teste", url.trim_end_matches('/'));
-            let result = client
-                .get(&probe_url)
-                .header("User-Agent", PROBE_USER_AGENT)
-                .header("Accept", "text/html,application/xhtml+xml")
-                .send()
-                .await;
-
-            if let Ok(resp) = result {
-                if resp.status().is_success() {
-                    return Some(url.clone());
-                }
+        {
+            Ok(client) => client,
+            Err(e) => {
+                // Sem este log, "probe sem candidato vivo" mentiria: nada foi sondado.
+                eprintln!("[{}] probe sem client: {e}", self.tag);
+                return None;
             }
+        };
+        self.select(|url| read_probe(&client, url)).await
+    }
+
+    /// Escolhe o primeiro candidato vivo entre as leituras do probe.
+    ///
+    /// `read` é injetável para que o teste exercite a seleção sem rede — sem
+    /// seam, remover a guarda deixava a suíte inteira verde.
+    async fn select<F, Fut>(&self, mut read: F) -> Option<String>
+    where
+        F: FnMut(String) -> Fut,
+        Fut: std::future::Future<Output = ProbeRead>,
+    {
+        for url in &self.candidates {
+            let (text, final_host) = match read(url.clone()).await {
+                ProbeRead::Body { text, final_host } => (text, final_host),
+                ProbeRead::Unknown { reason } => {
+                    // Sem este log, um 429/timeout/DNS no host VIVO abandonava o
+                    // domínio por 30 min sem deixar rastro do motivo.
+                    eprintln!(
+                        "[{}] candidato ilegível no probe: {url} ({reason})",
+                        self.tag
+                    );
+                    continue;
+                }
+            };
+            if looks_parked(&text) {
+                eprintln!(
+                    "[{}] candidato descartado (domínio estacionado): {url} [host final: {final_host}]",
+                    self.tag
+                );
+                continue;
+            }
+            return Some(url.clone());
         }
         None
     }
+}
+
+/// Resultado da leitura de um candidato no probe.
+enum ProbeRead {
+    /// Erro de rede, status não-2xx ou corpo ilegível: candidato desconhecido.
+    /// A razão viaja para o log — sem ela o operador não distingue 429 de DNS.
+    Unknown { reason: String },
+    /// Corpo lido (truncado em `PROBE_BODY_CAP`) e host final após redirects.
+    Body { text: String, final_host: String },
+}
+
+/// `GET /?s=teste` no candidato, com o corpo lido até o teto.
+async fn read_probe(client: &Client, url: String) -> ProbeRead {
+    let probe_url = format!("{}/?s=teste", url.trim_end_matches('/'));
+    let resp = match client
+        .get(&probe_url)
+        .header("User-Agent", PROBE_USER_AGENT)
+        .header("Accept", "text/html,application/xhtml+xml")
+        .send()
+        .await
+    {
+        Ok(resp) => resp,
+        Err(e) => {
+            return ProbeRead::Unknown {
+                reason: format!("rede: {e}"),
+            }
+        }
+    };
+    if !resp.status().is_success() {
+        return ProbeRead::Unknown {
+            reason: format!("http_{}", resp.status().as_u16()),
+        };
+    }
+    // O reqwest segue redirects: o corpo pode ser de outro host (o registry do
+    // BLUDV encadeia bludvfilmes.xyz → bludv2.com → bludv3.com).
+    let final_host = resp.url().host_str().unwrap_or_default().to_lowercase();
+    match read_capped(resp, PROBE_BODY_CAP).await {
+        Ok(bytes) => ProbeRead::Body {
+            text: String::from_utf8_lossy(&bytes).into_owned(),
+            final_host,
+        },
+        Err(e) => ProbeRead::Unknown {
+            reason: format!("corpo: {e}"),
+        },
+    }
+}
+
+/// Anexa `chunk` ao buffer respeitando o teto; `true` quando o teto foi atingido.
+///
+/// Separada de `read_capped` porque é a única parte da leitura que decide
+/// memória, e é a que dá para testar sem rede.
+fn push_capped(buf: &mut Vec<u8>, chunk: &[u8], cap: usize) -> bool {
+    let falta = cap.saturating_sub(buf.len());
+    if chunk.len() >= falta {
+        buf.extend_from_slice(&chunk[..falta]);
+        return true;
+    }
+    buf.extend_from_slice(chunk);
+    false
+}
+
+/// Lê até `cap` bytes do corpo; o resto é descartado.
+///
+/// Truncar nunca transforma site vivo em parking: `looks_parked` só acusa corpo
+/// pequeno, e 64 KB já passa do limiar de 8 KB.
+async fn read_capped(mut resp: Response, cap: usize) -> Result<Vec<u8>, reqwest::Error> {
+    let mut buf = Vec::new();
+    while let Some(chunk) = resp.chunk().await? {
+        if push_capped(&mut buf, &chunk, cap) {
+            break;
+        }
+    }
+    Ok(buf)
 }
 
 /// Extrai o hostname de uma URL (lowercase).
@@ -258,131 +384,5 @@ pub fn is_network_error(message: &str, extra_excluded: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn url_returns_first_candidate() {
-        let selector = SiteSelector::new(
-            "test",
-            vec!["https://site1.com".into(), "https://site2.com".into()],
-            None,
-        );
-        assert_eq!(selector.url(), "https://site1.com");
-    }
-
-    #[test]
-    fn note_success_resets_counter() {
-        let selector = SiteSelector::new(
-            "test",
-            vec!["https://site1.com".into()],
-            Some(SiteSelectorOptions {
-                fails_before_probe: 3,
-                ..Default::default()
-            }),
-        );
-
-        // Simula falhas (sem probe real, só 1 candidato).
-        let inner = selector.inner.clone();
-        {
-            let mut i = inner.lock().unwrap();
-            i.consecutive_fails = 2;
-        }
-        selector.note_success();
-        let i = inner.lock().unwrap();
-        assert_eq!(i.consecutive_fails, 0);
-    }
-
-    #[tokio::test]
-    async fn note_failure_below_threshold_no_probe() {
-        let selector = SiteSelector::new(
-            "test",
-            vec!["https://site1.com".into(), "https://site2.com".into()],
-            Some(SiteSelectorOptions {
-                fails_before_probe: 3,
-                probe_ttl_ms: 1000,
-            }),
-        );
-
-        // Primeira falha: não deve fazer probe (threshold = 3).
-        let result = selector.note_failure().await;
-        assert_eq!(result, "https://site1.com");
-
-        let inner = selector.inner.lock().unwrap();
-        assert_eq!(inner.consecutive_fails, 1);
-        assert!(inner.last_probe_at.is_none());
-    }
-
-    #[test]
-    fn hosts_returns_unique_hosts() {
-        let selector = SiteSelector::new(
-            "test",
-            vec![
-                "https://site1.com".into(),
-                "https://site2.com".into(),
-                "https://site1.com".into(), // duplicata
-            ],
-            None,
-        );
-        let hosts = selector.hosts();
-        assert_eq!(hosts.len(), 2);
-        assert!(hosts.contains(&"site1.com".to_string()));
-        assert!(hosts.contains(&"site2.com".to_string()));
-    }
-
-    #[test]
-    fn is_network_error_classifies_correctly() {
-        // http_404 NÃO é erro de rede (é erro HTTP de lógica).
-        assert!(!is_network_error("http_404 not found", ""));
-
-        // ECONNRESET É erro de rede.
-        assert!(is_network_error("ECONNRESET connection reset", ""));
-
-        // blocked_host NÃO é erro de rede.
-        assert!(!is_network_error("blocked_host not allowed", ""));
-
-        // Timeout genérico É erro de rede.
-        assert!(is_network_error("timeout exceeded", ""));
-
-        // Mensagem vazia não é erro de rede.
-        assert!(!is_network_error("", ""));
-
-        // Prefixo extra personalizado.
-        assert!(!is_network_error("custom_error something", "custom_error"));
-        assert!(is_network_error("other_error something", "custom_error"));
-    }
-
-    #[test]
-    fn on_domain_change_registers_listener() {
-        let selector = SiteSelector::new("test", vec!["https://site1.com".into()], None);
-
-        let called = Arc::new(Mutex::new(false));
-        let called_clone = called.clone();
-        selector.on_domain_change(Box::new(move |_url| {
-            *called_clone.lock().unwrap() = true;
-        }));
-
-        let inner = selector.inner.lock().unwrap();
-        assert_eq!(inner.change_listeners.len(), 1);
-    }
-
-    #[test]
-    fn empty_candidates_handled_gracefully() {
-        let selector = SiteSelector::new("test", vec![], None);
-        assert_eq!(selector.url(), "");
-        assert!(selector.hosts().is_empty());
-    }
-
-    #[test]
-    fn parse_host_extracts_hostname() {
-        assert_eq!(
-            parse_host("https://Example.COM/path"),
-            Some("example.com".into())
-        );
-        assert_eq!(
-            parse_host("http://sub.site.org:8080"),
-            Some("sub.site.org".into())
-        );
-        assert_eq!(parse_host("not-a-url"), None);
-    }
-}
+#[path = "resolver_site_selector_tests.rs"]
+mod tests;

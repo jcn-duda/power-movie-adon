@@ -71,6 +71,12 @@ pub(crate) fn host_of(url: &str) -> Option<String> {
         .and_then(|u| u.host_str().map(|h| h.to_lowercase()))
 }
 
+/// Sites que precisam de sessão: ApacheTorrent exige PHPSESSID + token
+/// (`apachetorrent.ts:12`). VacaTorrent usa cookies por *seed* (`vacatorrent.ts:285`).
+pub(crate) fn site_needs_session(site_name: &str) -> bool {
+    site_name.to_lowercase().contains("apache")
+}
+
 #[cfg(test)]
 #[path = "site_config_tests.rs"]
 mod tests;

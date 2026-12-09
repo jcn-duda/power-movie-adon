@@ -26,6 +26,7 @@ pub mod protector_follow;
 pub mod resolver_cache;
 pub mod resolver_concurrency;
 pub mod resolver_matching;
+pub mod resolver_parking;
 pub mod resolver_site_selector;
 pub mod resolver_text;
 pub mod resolver_warm;

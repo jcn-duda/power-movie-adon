@@ -7,15 +7,15 @@
 
 FROM caddy:2-alpine AS caddy
 
-# Pin deliberado: v0.24.2903-ls15 (build 2026-10-24; antes v0.24.2748-ls45). O auto-update fica
-# desligado em runtime (--NoUpdates no entrypoint), então subir de versão é
-# trocar este digest e rebuildar — nunca deixar o `latest` mudar o deploy
-# sozinho. Depois do rebuild confira no log que as definitions BR ainda
-# carregam: "Loaded N Cardigann indexers" e os ids na lista
+# Pin deliberado: v0.25.112-ls60 (build 2026-12-08; antes v0.24.3073-ls38, de
+# 2026-11-16). O auto-update fica desligado em runtime (--NoUpdates no entrypoint),
+# então subir de versão é trocar este digest e rebuildar — nunca deixar o
+# `latest` mudar o deploy sozinho. Depois do rebuild confira no log que as
+# definitions BR ainda carregam: "Loaded N Cardigann indexers" e os ids na lista
 # (bludv-cardigann, comandotorrents, nerdfilmes, torrentdosfilmesv2, vacatorrent,
 # redetorrent-cardigann, apachetorrent-cardigann, hdrtorrent-cardigann,
 # torrentgalaxy-cardigann).
-FROM lscr.io/linuxserver/jackett@sha256:653d879518f974b40f2ec59dc8c1d011e5293d175bf4867d7aacbbeb8ed43b28 AS jackett
+FROM lscr.io/linuxserver/jackett@sha256:ee7c9a3391a395673b2c743b5799df5652a3f2f63d709933248138634e38cafd AS jackett
 
 # Atualize o digest deliberadamente; nunca deixe uma mudança em `latest` alterar
 # o deploy sem revisão, como já fazemos com o Jackett acima. Pin: v3.5.2
@@ -108,6 +108,12 @@ COPY jackett-bludv/hdrtorrent-cardigann.yml /app/Jackett/Definitions/hdrtorrent-
 # Cloudflare (200 com 0 itens), então a busca passa pelo resolver local
 # (porta 8708) — mesmo padrão das outras definições Cardigann locais.
 COPY jackett-bludv/torrentgalaxy-cardigann.yml /app/Jackett/Definitions/torrentgalaxy-cardigann.yml
+# KickAss (global): o `links[0]` upstream é `kickass.ws`, que virou parking
+# page da Namecheap — 200 com zero itens, sem erro. O override local tira o
+# link de `links` E o põe em `legacylinks`, que é o que faz o Jackett resetar o
+# `sitelink` já gravado em /config (sem isso o override não age em instalação
+# existente). Medido em 2026-12-09: 0 → 85 releases em `matrix`.
+COPY jackett-bludv/kickasstorrents-ws.yml /app/Jackett/Definitions/kickasstorrents-ws.yml
 
 # --- FlareSolverr: scripts são puro python; o chromedriver glibc da imagem
 # oficial NÃO roda em alpine. O código checa exatamente /app/chromedriver,

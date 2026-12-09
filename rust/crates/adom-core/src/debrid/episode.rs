@@ -127,7 +127,7 @@ fn file_year(path: &str) -> Option<u32> {
         let window = &bytes[i..i + 4];
         let digit = |b: &u8| b.is_ascii_digit();
         let before = i == 0 || !digit(&bytes[i - 1]);
-        let after = bytes.get(i + 4).map_or(true, |b| !digit(b));
+        let after = bytes.get(i + 4).is_none_or(|b| !digit(b));
         let century = window.starts_with(b"19") || window.starts_with(b"20");
         (before && after && century && window.iter().all(digit))
             .then(|| std::str::from_utf8(window).ok()?.parse().ok())

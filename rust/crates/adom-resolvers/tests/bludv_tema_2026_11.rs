@@ -72,8 +72,5 @@ fn busca_do_tema_com_header_post_cab() {
         entries[0].post.title,
         "Coringa: Delírio a Dois (2024) WEB-DL 720p/1080p/4K Dual Áudio"
     );
-    assert_eq!(
-        entries[0].original.as_deref(),
-        Some("Joker: Folie à Deux")
-    );
+    assert_eq!(entries[0].original.as_deref(), Some("Joker: Folie à Deux"));
 }

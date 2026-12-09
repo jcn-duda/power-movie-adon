@@ -153,9 +153,19 @@ fn build_bludv() -> SiteNetworkConfig {
             "bludv2.com",
             // 2026-12-08: bludv2.com → 301 → bludv3.com.
             "bludv3.com",
-            "bludv.net",
-            "bludv.xyz",
-            "bludv.to",
+            // 2026-12-09: bludv.xyz virou parking page da Namecheap (4,7 KB, 200
+            // em `/?s=`); bludv.net e bludv.to ainda resolvem (162.4.84.239) mas
+            // a cadeia do certificado não valida e o que servem é uma página de
+            // redirecionamento, não a busca. Fora daqui (a guarda de
+            // `resolver_parking` também barra parking page no probe, mas host
+            // morto não precisa de vaga).
+            //
+            // ATENÇÃO: o failover NÃO cobre rate-limit. `http_429`/`403`/`500`
+            // não passam por `is_network_error`, então `account_failure` chama
+            // `note_success()` e o contador zera — com todos os candidatos em
+            // 429 (medido em 2026-12-09) o probe nem roda, e quando roda o
+            // `Client` cru não passa em desafio Cloudflare. Débito pré-existente,
+            // fora do escopo deste conserto.
         ]),
         // TODO: confirmar hosts específicos do TS (bludv usa systemads/videosad da base)
         protector_suffixes: protector_suffixes(&[]),

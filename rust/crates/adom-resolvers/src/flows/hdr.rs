@@ -91,6 +91,12 @@ impl Scraper {
             return Err(format!("http_{}", res.status().as_u16()));
         }
         let html = res.text().await.map_err(|e| e.to_string())?;
+        // Parking page no domínio ativo: `parse_listing_html` de um parker
+        // devolve vazio, o que encerrava o catálogo como "fim" e gravava
+        // `has_good = false` — 200 com lista vazia e `note_success()` depois.
+        if let Some(msg) = crate::parked_guard::parked_error(&html, &url) {
+            return Err(msg);
+        }
         parse_listing_html(&html, &self.base)
     }
 
@@ -314,6 +320,10 @@ pub fn merge_cards(pages: Vec<Vec<HdrWork>>) -> Vec<HdrWork> {
 /// Busca do site: posts já filtrados pela query, ou `None` quando a busca
 /// falhou ou não casou nada (aí quem responde é a listagem).
 ///
+/// `Err` só para parking page no domínio ativo: cair no fallback do catálogo
+/// engoliria o erro e o operador veria resultados como se nada tivesse
+/// acontecido, com o domínio estacionado.
+///
 /// Todas as queries rodam e os cards se juntam ANTES do filtro: parar na
 /// primeira que casasse algo deixava "the boys" com "Susie e os Baker Boys /
 /// The Fabulous Baker Boys" (2/2 tokens) e a busca "boys", que traz a série,
@@ -322,24 +332,29 @@ async fn search_site(
     profile: &ResolverProfile,
     query: &str,
     sel: &Selection,
-) -> Option<Vec<SitePost>> {
+) -> Result<Option<Vec<SitePost>>, String> {
     let base = profile.selector.url();
     let mut pages = Vec::new();
     for q in site_queries(query) {
         match profile.search_html(&q).await {
             Ok(html) => pages.push(parse_listing_html(&html, &base).unwrap_or_default()),
-            Err(e) => eprintln!("[resolver] hdrtorrents: busca do site falhou ({e})"),
+            Err(e) => {
+                if e.contains("parked_domain:") {
+                    return Err(e);
+                }
+                eprintln!("[resolver] hdrtorrents: busca do site falhou ({e})");
+            }
         }
     }
     if pages.is_empty() {
-        return None;
+        return Ok(None);
     }
     profile.selector.note_success();
     let posts = sel.apply(merge_cards(pages));
     if posts.is_empty() {
-        return None;
+        return Ok(None);
     }
-    Some(posts)
+    Ok(Some(posts))
 }
 
 /// `searchPosts` do HDR: busca do site → (fallback) catálogo → match local →
@@ -349,7 +364,8 @@ pub async fn search_items(
     query: &str,
 ) -> Result<Vec<SearchItem>, String> {
     let sel = Selection::of(&profile.site_name, query);
-    if let Some(posts) = search_site(profile, query, &sel).await {
+    // `account_failure` já rodou dentro de `search_html`; propagar sem repetir.
+    if let Some(posts) = search_site(profile, query, &sel).await? {
         return profile.items_for_posts(posts, sel.season).await;
     }
     let (works, _partial) = match listings(profile).await {
