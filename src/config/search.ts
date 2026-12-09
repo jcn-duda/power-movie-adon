@@ -26,7 +26,10 @@ export const searchSettings = () => ({
   // sortAndLimit reabre SD/480p quando nada mais sobra.
   qualityFilter: list(process.env.QUALITY_FILTER ?? '2160p,1080p,720p'),
   minSeeders: num(process.env.MIN_SEEDERS, 1),
-  maxResults: num(process.env.MAX_RESULTS, 40),
+  // 10 (era 40): padrão = a config que o app Power Movie usa em produção
+  // (2026-12). Lista curta cabe na tela da TV sem rolagem; as vagas BR
+  // (BR_RESERVED_SLOTS) continuam garantidas dentro dela.
+  maxResults: num(process.env.MAX_RESULTS, 10),
   // 2 em todas (era 3; antes 6): decisão do operador em 2026-09-24 por lista
   // mais curta — duas fontes gerais por qualidade.
   // A página tem UM controle para as seis cotas, então o número desce junto no

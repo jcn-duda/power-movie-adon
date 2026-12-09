@@ -129,7 +129,7 @@ fn defaults_merge_cotas_com_debrid_como_runtime_ts() {
     );
     // Cotas Node-like sobrevivem ao merge (não só a fatia debrid).
     assert_eq!(defaults["max1080p"], serde_json::json!(2.0));
-    assert_eq!(defaults["maxResults"], serde_json::json!(40.0));
+    assert_eq!(defaults["maxResults"], serde_json::json!(10.0));
     assert_eq!(defaults["brReservedSlots"], serde_json::json!(6.0));
     assert_eq!(
         defaults["qualities"],

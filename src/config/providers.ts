@@ -18,7 +18,9 @@ export const torrentio = () => ({
   // Só o PADRÃO da instalação: com false a fonte segue disponível (o toggle da
   // página liga por instalação), mas instalação nova nasce sem ela. Decisão do
   // operador (2026-09-24): lista padrão só com Jackett.
-  defaultOn: String(process.env.TORRENTIO_DEFAULT || 'false') === 'true',
+  // Ligado por padrão desde 2026-12 (config do app Power Movie); `false`
+  // explícito volta a deixar a instalação nova sem o pool.
+  defaultOn: String(process.env.TORRENTIO_DEFAULT || 'true') === 'true',
   url: (process.env.TORRENTIO_URL || 'https://torrentio.strem.fun').replace(/\/$/, ''),
   timeout: Math.max(1, num(process.env.TORRENTIO_TIMEOUT_MS, 1500)),
   breakerFailures: Math.max(1, Math.trunc(num(process.env.TORRENTIO_BREAKER_FAILURES, 3))),

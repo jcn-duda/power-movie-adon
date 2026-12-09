@@ -5,7 +5,7 @@
 //! - fail-open → `[]`; breaker local (só 429/5xx/rede/timeout);
 //! - URL pública sem credencial (`realdebrid=` / apiKey proibidos);
 //! - `fileIdx` preservado (truncado se finito); dedupe por hash;
-//! - fora dos defaults de instalação (`default_on = false`);
+//! - nos defaults de instalação por padrão (`TORRENTIO_DEFAULT`, default true);
 //! - base configurável sob guarda SSRF.
 //!
 //! `search_outcome` é o caminho do coletor: desfecho tipado (ok/HTTP/JSON/

@@ -51,9 +51,10 @@ impl TorrentioConfig {
         let enabled = env_trim("TORRENTIO_ENABLED")
             .map(|raw| raw.eq_ignore_ascii_case("true"))
             .unwrap_or(true);
+        // Ligado sem a env (mesmo default do `torrentio.defaultOn` do Node).
         let default_on = env_trim("TORRENTIO_DEFAULT")
             .map(|raw| raw.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
+            .unwrap_or(true);
         let url = env_trim("TORRENTIO_URL")
             .unwrap_or_else(|| TORRENTIO_DEFAULT_URL.to_string())
             .trim_end_matches('/')

@@ -225,9 +225,10 @@ pub fn operator_search_build_from_env() -> BuildOptions {
             .unwrap_or(true),
         ..BuildOptions::default()
     };
-    if let Some(n) = env_f64("MAX_RESULTS") {
-        b.max_results = n;
-    }
+    // Mesmo default do `config.maxResults` do Node (10, config do app Power
+    // Movie). O `BuildOptions::default()` fica em 40: é o fallback interno do
+    // ranking, não o padrão de instalação.
+    b.max_results = env_f64("MAX_RESULTS").unwrap_or(10.0);
     if let Some(n) = env_f64("MIN_SEEDERS") {
         b.min_seeders = n;
     }

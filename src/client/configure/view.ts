@@ -15,13 +15,13 @@ import { applySegment, requestSeal } from './seal.js';
 export const PRESET_BEHAVIORS: Record<string, any> = {
   recommended: {
     brFirst: true, preferDubbed: true, dubbedOnly: true, brOnly: false,
-    excludeCam: true, brReservedSlots: 6, maxResults: 40,
+    excludeCam: true, brReservedSlots: 6, maxResults: 10,
     maxPerQuality: 2, maxPerIndexer: 0, minSeeders: 1, maxSizeGb: 0,
     debridCachedOnly: true, showUncachedBr: false, autoFetchBr: true,
   },
   powerBr: {
     brFirst: true, preferDubbed: true, dubbedOnly: true, brOnly: false,
-    excludeCam: true, brReservedSlots: 6, maxResults: 40,
+    excludeCam: true, brReservedSlots: 6, maxResults: 10,
     maxPerQuality: 2, maxPerIndexer: 0, minSeeders: 1, maxSizeGb: 0,
     debridCachedOnly: true, showUncachedBr: true, autoFetchBr: true,
   },

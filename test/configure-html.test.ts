@@ -295,7 +295,7 @@ test('init() liga o DOM, clica chip/preset e publica a URL a partir do markup re
     addonName: 'Adon Teste', providers: ['jackett'], qualities: ['1080p'],
     jackettIndexers: [{ id: 'bludv', label: 'BLUDV', isBr: true }, { id: 'comando', label: 'Comando' }],
     jackettIndexersSelected: ['bludv'],
-    maxResults: 40, minSeeders: 1, maxPerIndexer: 0, brReservedSlots: 6,
+    maxResults: 10, minSeeders: 1, maxPerIndexer: 0, brReservedSlots: 6,
     brOnly: false, dubbedOnly: true, preferDubbed: true, excludeCam: false, maxSizeGb: 0,
     max2160p: 3, max1080p: 3, max720p: 3, max480p: 3, maxSd: 3, maxUnknown: 3,
     brFirst: true, debridService: '', debridApiKey: '', debridCachedOnly: true,
@@ -312,7 +312,7 @@ test('init() liga o DOM, clica chip/preset e publica a URL a partir do markup re
     assert.equal(mods.state.state.el.brFirst.getAttribute('aria-checked'), 'true');
     assert.equal(mods.state.state.el.debridService.children.length, 1, 'serviço populado no select');
     assert.equal(mods.state.state.el.jackettIndexers.querySelectorAll('.indexer-toggle').length, 2, 'cards de indexador criados');
-    assert.equal(mods.state.state.el.maxResults.value, '40', 'apply escreve o valor do default');
+    assert.equal(mods.state.state.el.maxResults.value, '10', 'apply escreve o valor do default');
     assert.equal(dom.document.title, 'Adon Teste — Configurar', 'marca vem do defaults.json');
     const chip1080 = mods.state.state.el.qualities.querySelectorAll('.chip').find((c: any) => c.getAttribute('data-value') === '1080p');
     assert.equal(chip1080.getAttribute('aria-pressed'), 'true', 'qualities do defaults liga o chip');
@@ -329,7 +329,7 @@ test('init() liga o DOM, clica chip/preset e publica a URL a partir do markup re
     const url = String(mods.state.state.el.installUrl.textContent);
     const segment = url.replace('http://localhost:7000/', '').replace('/manifest.json', '');
     const decoded = mods.keys.decodeConfig(segment);
-    assert.equal(decoded[mods.keys.KEYS.maxResults], 40);
+    assert.equal(decoded[mods.keys.KEYS.maxResults], 10);
     assert.equal(decoded[mods.keys.KEYS.brOnly], 0);
     assert.ok(String(decoded[mods.keys.KEYS.qualities]).includes('720p'), 'chip clicado entra na URL');
   } finally {
