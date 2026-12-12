@@ -185,6 +185,10 @@ fn build_nerdfilmes() -> SiteNetworkConfig {
     SiteNetworkConfig {
         site_id: "nerdfilmes".into(),
         candidate_hosts: strings(&[
+            // 2026-12-08: filmetorrentshd.net → 301 → www.flixtorrentshd.org
+            // (mesmo WordPress, busca /?s= e sitemap AIOSEO). No topo: e o
+            // host vivo; candidatos velhos ficam so como espelho/fallback.
+            "flixtorrentshd.org",
             "xnerdfilmes.net",
             "nerdfilmestorrent.com",
             "nerdfilmestorrent.org",
@@ -209,9 +213,6 @@ fn build_nerdfilmes() -> SiteNetworkConfig {
             // www.filmetorrentshd.net (mesmo WordPress, busca `/?s=` igual).
             // Fora da lista, toda busca caía em `blocked_host` e o breaker abria.
             "filmetorrentshd.net",
-            // 2026-12-08: filmetorrentshd.net → 301 → www.flixtorrentshd.org
-            // (mesmo WordPress, busca /?s= e sitemap AIOSEO).
-            "flixtorrentshd.org",
         ]),
         protector_suffixes: protector_suffixes(&[]),
         assert_only_suffixes: Vec::new(),

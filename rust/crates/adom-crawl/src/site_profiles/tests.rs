@@ -18,6 +18,17 @@ fn vacatorrent_has_flare() {
     );
 }
 
+/// Host vivo do Nerd fica no topo de `candidate_hosts` (primeiro candidato).
+#[test]
+fn nerdfilmes_flixtorrentshd_e_primeiro_candidato() {
+    let cfg = site_network_config("nerdfilmes").expect("nerdfilmes no registry");
+    assert_eq!(
+        cfg.candidate_hosts.first().map(String::as_str),
+        Some("flixtorrentshd.org"),
+        "flixtorrentshd.org deve ser o primeiro candidate_host"
+    );
+}
+
 /// Os hosts do registry espelham o `FALLBACK_SITE_SUFFIXES` dos profiles TS:
 /// a lista antiga (`.com`/`.tv` inventados) barrava o domínio vivo de 5 sites.
 #[test]
