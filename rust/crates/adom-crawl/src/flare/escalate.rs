@@ -102,6 +102,12 @@ pub async fn fetch_text_crawl_accept(
                     return Err(FlareError::ChallengeNotResolved);
                 }
 
+                // final_url do Flare tambem passa na allowlist (path direto ja
+                // valida cada hop; sem isto um 301 para fora vazava o body).
+                deps.allowlist
+                    .assert_allowed_url(&solution.final_url)
+                    .map_err(|e| FlareError::DirectError(e.to_string()))?;
+
                 // Armazena a sessão para reuso futuro
                 if !solution.cookies.is_empty() {
                     let cookies_str = solution
@@ -231,6 +237,30 @@ mod tests {
     #[test]
     fn direct_challenge_msg_constant() {
         assert_eq!(DIRECT_CHALLENGE_MSG, "challenge");
+    }
+
+    /// Contrato do assert pos-Flare: final_url fora da allowlist vira
+    /// `DirectError` (mesmo envelope do path direto), nao body aceito.
+    #[test]
+    fn final_url_fora_da_allowlist_vira_direct_error() {
+        let al = Allowlist::new(
+            vec!["comandotorrents.to".into()],
+            Vec::new(),
+            Vec::new(),
+        );
+        let err = al
+            .assert_allowed_url("https://stake.mba/go/x")
+            .map_err(|e| FlareError::DirectError(e.to_string()))
+            .expect_err("stake.mba fora da allowlist");
+        match err {
+            FlareError::DirectError(msg) => {
+                assert!(
+                    msg.contains("blocked_host:stake.mba"),
+                    "msg={msg}"
+                );
+            }
+            other => panic!("esperava DirectError, veio {other:?}"),
+        }
     }
 
     fn no_headers() -> HashMap<String, String> {
