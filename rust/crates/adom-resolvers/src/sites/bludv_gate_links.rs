@@ -75,11 +75,8 @@ pub fn is_gate_url(value: &str, post_url: Option<&str>) -> bool {
     if !in_gate_hosts(host) {
         return false;
     }
-    if let Some(ref p) = post {
-        if p.host_str().unwrap_or("") != host {
-            return false;
-        }
-    }
+    // Sem igualdade postHost==gateHost: ambos ja passaram por GATE_HOSTS (lista
+    // fechada e a regua; promo publica gate em outro host, ex. bludvfilmes1→2).
     let path = url.path();
     if !is_gate_path(path) {
         return false;
@@ -184,6 +181,18 @@ mod tests {
         // Domínio para onde o site redireciona desde 2026-10-24.
         let novo = "https://bludvfilmes2.xyz/gate/go/0646028353024d92?p=60609";
         assert!(is_gate_url(novo, Some("https://bludvfilmes2.xyz/post/")));
+    }
+
+    #[test]
+    fn aceita_gate_em_outro_host_da_lista() {
+        assert!(is_gate_url(
+            "https://bludvfilmes2.xyz/gate/go/0646028353024d92?p=1",
+            Some("https://bludvfilmes1.xyz/post/")
+        ));
+        assert!(is_gate_url(
+            "https://bludv3.com/gate/go/0646028353024d92?p=60609",
+            Some("https://bludvfilmes1.xyz/post/")
+        ));
     }
 
     #[test]
