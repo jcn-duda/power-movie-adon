@@ -21,7 +21,9 @@ const BLUDV_HOST: &str = "bludvfilmes.xyz";
 const VACA: &str = "vacatorrent";
 const VACA_HOST: &str = "vaqueirofilmes.com";
 const NERD: &str = "nerdfilmes";
-const NERD_HOST: &str = "xnerdfilmes.net";
+// A descoberta bate no PRIMEIRO `candidate_hosts` do registry; o dublê tem
+// que servir esse host, senão o índice vira 404 e o teste mede outra coisa.
+const NERD_HOST: &str = "flixtorrentshd.org";
 const REDE: &str = "redetorrent-cardigann";
 const REDE_HOST: &str = "redetorrent.xyz";
 
