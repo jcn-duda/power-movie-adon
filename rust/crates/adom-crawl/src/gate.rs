@@ -16,9 +16,9 @@
 //! (`error_backoff_ms` do motor) antes de voltar ao lote — sem recuo, a cabeça
 //! da fila comia o teto por hora para sempre; "pendente" da cadeia em curso
 //! repete sem recuo. A ENTREGA recusada pela ingestão recua pela mesma régua.
-//! Exceção: portão EXPIRADO persistente (3ª falha com veredito "expirado")
-//! vira terminal — o link morreu (TTL medido ~26–31 dias) e pagar de novo é
-//! queimar FlareSolverr à toa (`gate/failure.rs`).
+//! Exceção: portão EXPIRADO persistente (3ª falha com veredito "expirado", ou
+//! a 1ª quando a linha já passou do TTL medido ~26–31 dias) vira terminal — o
+//! link morreu e pagar de novo é queimar FlareSolverr à toa (`gate/failure.rs`).
 //!
 //! A resolução usa o RESOLVER LOCAL ([`HttpGateResolver`], porta 8700 do
 //! bludv, modo bloqueante `wait=1`). Ao resolver, a release é gravada no

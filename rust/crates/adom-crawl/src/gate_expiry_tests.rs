@@ -35,6 +35,19 @@ fn semear_com_tries(caminho: &str, key: &str, tries: u32) {
         .expect("semear tries");
 }
 
+/// Idade da marcação do portão: o TTL julgado é o do `checked_at`, que o
+/// `mark_gate_pending` grava na hora da pendência.
+fn semear_com_idade(caminho: &str, key: &str, idade_ms: i64) {
+    semear_gate(caminho, key, GATE);
+    let db = CrawlStore::open(caminho).expect("abrir para semear idade");
+    db.conn()
+        .execute(
+            "UPDATE crawl_url SET checked_at = ?1 WHERE url_key = ?2",
+            rusqlite::params![now_ms() - idade_ms, key],
+        )
+        .expect("semear checked_at");
+}
+
 /// Conta os portões restantes na `crawl_gate` (independe do `next_at`).
 fn portoes_restantes(caminho: &str) -> i64 {
     let db = CrawlStore::open(caminho).expect("reabrir");
@@ -104,6 +117,34 @@ async fn expirado_jovem_ainda_recua() {
     assert_eq!(tries, 1);
     assert!(next_at > now_ms(), "espera o recuo");
     assert_eq!(portoes_restantes(&caminho), 1, "o portão segue na fila");
+}
+
+/// Portão JÁ passado do TTL medido (~31 dias): o PRIMEIRO veredito "expirado"
+/// é terminal. Sem isto, um backlog vencido gasta 3 tentativas por linha para
+/// confirmar o óbvio (medido 2026-12-13: 5.018 linhas de 54–59 dias no crawl
+/// local, cada uma queimando FlareSolverr três vezes).
+#[tokio::test]
+async fn portao_alem_do_ttl_expira_na_primeira_tentativa() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let caminho = dir.path().join("crawl.db").to_str().unwrap().to_string();
+    semear_com_idade(&caminho, "post-1", 40 * 24 * 60 * 60 * 1_000);
+    let ingest = IngestFake::novo(Recusa::Nunca);
+    let node = node_falso(false).await;
+    let ex = executor(
+        &caminho,
+        &node,
+        plug(&ingest),
+        Arc::new(Expirado),
+        Arc::new(FlareFake { ocupado: false }),
+        4,
+    );
+    let report = ex.run_round().await.expect("rodada");
+    assert_eq!(report.paid, 0);
+    let (status, tries, next_at) = ler_linha(&caminho, "post-1");
+    assert_eq!(status, "error", "vencido: terminal na 1ª tentativa");
+    assert_eq!(tries, 1, "só a tentativa que trouxe o veredito é debitada");
+    assert_eq!(next_at, 0, "terminal: sem próxima tentativa agendada");
+    assert_eq!(portoes_restantes(&caminho), 0, "o portão saiu da fila");
 }
 
 /// "pendente" da cadeia em curso NUNCA vira terminal, mesmo com tries alto:
