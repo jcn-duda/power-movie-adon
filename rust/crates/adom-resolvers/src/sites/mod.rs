@@ -5,6 +5,7 @@
 //! `tests/golden/<site>.json` → `tests/<site>_golden.rs`).
 
 use adom_crawl::profile_parsers::ResolverLink;
+use url::Url;
 
 use crate::common::{SearchItem, SitePost};
 use crate::server::RouteSet;
@@ -18,6 +19,17 @@ pub mod redetorrent;
 pub mod torrentdosfilmes;
 pub mod torrentgalaxy;
 pub mod vacatorrent;
+
+/// Busca dos sites com caminho próprio (HDR e ComandoTorrents). O despacho mora
+/// aqui para o `profile.rs` — compartilhado pelos oito sites — ficar abaixo da
+/// catraca de 400 linhas.
+pub fn special_search_url(site: &str, url: Url, query: &str) -> Result<String, String> {
+    match site {
+        "hdrtorrents" => hdrtorrents::search_url(url, query),
+        "comandotorrents" => comandotorrents::search_url(url, query),
+        other => Err(format!("site sem busca própria: {other}")),
+    }
+}
 
 /// O que cada site entrega para a busca e o feed.
 pub trait SiteOutput: Send + Sync {

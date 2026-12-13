@@ -114,7 +114,8 @@ impl ResolverProfile {
     }
 
     /// URL de busca sobre o domínio **ativo** do seletor, no caminho `/?s=` do TS
-    /// (`comandotorrents.ts:298`, `nerdfilmes.ts:281`); Apache e HDR têm caminho próprio.
+    /// (`comandotorrents.ts:298`, `nerdfilmes.ts:281`); Apache, HDR, TorrentGalaxy
+    /// e ComandoTorrents têm caminho próprio (o despacho mora em `sites::special_search_url`).
     pub fn search_url(&self, query: &str) -> Result<String, String> {
         let base = self.selector.url();
         let mut url = Url::parse(&base).map_err(|_| format!("invalid_url:{base}"))?;
@@ -136,8 +137,8 @@ impl ResolverProfile {
             // higienizado (sem `:`) do `sanitize_term`.
             return crate::sites::torrentgalaxy::search_url(&base, query);
         }
-        if self.site_name == "hdrtorrents" {
-            return crate::sites::hdrtorrents::search_url(url, query);
+        if matches!(self.site_name.as_str(), "hdrtorrents" | "comandotorrents") {
+            return crate::sites::special_search_url(&self.site_name, url, query);
         }
         url.set_path("/");
         // Mesmo encoding do TS: `encodeURIComponent` → espaço vira `%20`.

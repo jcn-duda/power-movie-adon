@@ -74,7 +74,17 @@ fn sessao_apenas_para_apache() {
 fn chave_e_url_de_busca() {
     assert_eq!(ResolverProfile::search_cache_key("  Aton  "), "search:aton");
     let url = profile().search_url("Aton 2024").unwrap();
-    assert_eq!(url, "https://comandotorrents.com/?s=Aton%202024");
+    assert_eq!(url, "https://comandotorrents.com/search/Aton%202024/");
+}
+
+/// O Comando busca pelo PATH: o `/?s=` cai no desafio que resolve em `stake.mba`
+/// e a busca inteira virava 502. Query vazia (Test do Jackett) fica na home.
+#[test]
+fn comando_busca_pelo_path_e_home_sem_query() {
+    assert_eq!(
+        profile().search_url("").unwrap(),
+        "https://comandotorrents.com/"
+    );
 }
 
 /// Sem candidato válido a busca falha antes de tocar na rede.

@@ -10,6 +10,7 @@ use crate::common::text::strip_tags;
 use adom_crawl::profile_parsers::{ResolverLink, BASE_PROTECTOR_SUFFIXES};
 use adom_crawl::resolver_text::escape_html;
 use fancy_regex::{Captures, Regex as FancyRegex};
+use url::Url;
 
 use super::{host_matches, SiteOutput};
 use crate::common::collector::{parse_download_links, CollectorHooks, Resolved, Step};
@@ -26,6 +27,23 @@ use crate::common::{
 pub struct Comando;
 
 pub static COMANDO: Comando = Comando;
+
+/// Busca pelo PATH `/search/<termo>/`.
+///
+/// O `/?s=` do site passou a cair no desafio do Cloudflare cujo solve termina em
+/// `stake.mba` (fora da allowlist): o resolver respondia 502 e o Jackett marcava
+/// "tracker down" (medido 2026-12-13). O WordPress publica o MESMO listing no
+/// caminho por termo (`article.blog-view` + `h2.entry-title`), sem desafio.
+/// Query vazia (Test do Jackett) vai à home, que responde 200 com zero posts.
+pub fn search_url(mut url: Url, query: &str) -> Result<String, String> {
+    if query.is_empty() {
+        url.set_path("/");
+        return Ok(url.to_string());
+    }
+    let encoded = crate::common::encode_uri_component(query);
+    url.set_path(&format!("/search/{encoded}/"));
+    Ok(url.to_string())
+}
 
 static ANCHOR: LazyLock<FancyRegex> = LazyLock::new(|| {
     FancyRegex::new(&format!(r"(?i)<a{FB}([^>]*)>([\s\S]*?)</a>")).expect("âncora do comando")
