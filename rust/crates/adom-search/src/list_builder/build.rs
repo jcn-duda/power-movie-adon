@@ -391,9 +391,6 @@ pub fn build_stream_list(
         .filter_map(|stream| stream.info_hash.as_deref())
         .any(|hash| fallback_hashes.contains(hash));
     let nzb_built = super::nzb_lane::build_nzb_streams(&nzb_raw, ctx, opts, display);
-    if !nzb_raw.is_empty() {
-        eprintln!("[nzb] build_nzb_streams: raw={} built={}", nzb_raw.len(), nzb_built.len());
-    }
     if !nzb_built.is_empty() {
         if built.len() == 1 && built[0].notice {
             built.clear();

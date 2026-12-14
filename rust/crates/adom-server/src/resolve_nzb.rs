@@ -56,17 +56,16 @@ pub async fn handle(path: &str, query: Option<&str>, resolve_secret: &str) -> Re
     }
 
     let guid = play.info_hash.clone();
-    let nzb_bytes = match fetch_nzb_cached(&guid).await {
-        Ok(bytes) => bytes,
-        Err(msg) => return text_res(StatusCode::BAD_GATEWAY, msg),
-    };
-
     let (season, episode) = ep_parts(&play.ep);
     let (names, year, _multi_work, dubbed) = parse_hint_json(&play.hint);
     let hint = PlayHint {
         season,
         episode,
-        work: (!names.is_empty()).then_some(adom_core::WorkHint { names, year, pack: false }),
+        work: (!names.is_empty()).then_some(adom_core::WorkHint {
+            names,
+            year,
+            pack: false,
+        }),
         dubbed,
     };
 
@@ -76,35 +75,36 @@ pub async fn handle(path: &str, query: Option<&str>, resolve_secret: &str) -> Re
         return text_res(StatusCode::BAD_GATEWAY, "cliente http indisponivel");
     };
 
-    let outcome = match config.service.as_str() {
-        "torbox" => {
-            let tb = TorBox::new(http);
-            torbox_usenet::resolve_nzb(
-                &tb,
-                &config.api_key,
-                &guid,
-                &nzb_bytes,
-                &hint,
-                cached_dl_id.as_deref(),
-                Duration::from_millis(700),
-            )
-            .await
-        }
-        "premiumize" => {
-            let pm = Premiumize::new(http);
-            premiumize_usenet::resolve_nzb(
-                &pm,
-                &config.api_key,
-                &guid,
-                &nzb_bytes,
-                &hint,
-                cached_dl_id.as_deref(),
-                Duration::from_millis(1000),
-            )
-            .await
-        }
-        _ => return text_res(StatusCode::NOT_FOUND, "ainda baixando"),
-    };
+    // Primeiro o download já lembrado, SEM o `.nzb`: cada `t=get` conta no
+    // limite de downloads da conta do NZBGeek, e o play que volta ao mesmo
+    // stream não precisa dele. Só quando o debrid não tem mais o download
+    // (`NeedNzb`) o `.nzb` é baixado e o download recriado.
+    let mut outcome = run_adapter(
+        &config.service,
+        http.clone(),
+        &config.api_key,
+        &guid,
+        None,
+        &hint,
+        cached_dl_id.as_deref(),
+    )
+    .await;
+    if matches!(outcome, Ok(NzbPlayOutcome::NeedNzb)) {
+        let nzb_bytes = match fetch_nzb_cached(&guid).await {
+            Ok(bytes) => bytes,
+            Err(msg) => return text_res(StatusCode::BAD_GATEWAY, msg),
+        };
+        outcome = run_adapter(
+            &config.service,
+            http,
+            &config.api_key,
+            &guid,
+            Some(&nzb_bytes),
+            &hint,
+            None,
+        )
+        .await;
+    }
 
     match outcome {
         Ok(NzbPlayOutcome::Ready { url, download_id }) => {
@@ -120,7 +120,51 @@ pub async fn handle(path: &str, query: Option<&str>, resolve_secret: &str) -> Re
             }
             text_res(StatusCode::NOT_FOUND, "ainda baixando")
         }
+        // Mesmo com o `.nzb` na mão o adaptador não criou nada: trata como
+        // "ainda baixando" em vez de inventar um erro.
+        Ok(NzbPlayOutcome::NeedNzb) => text_res(StatusCode::NOT_FOUND, "ainda baixando"),
         Err(err) => debrid_error_response(err),
+    }
+}
+
+async fn run_adapter(
+    service: &str,
+    http: HttpClient,
+    api_key: &str,
+    guid: &str,
+    nzb_bytes: Option<&[u8]>,
+    hint: &PlayHint,
+    cached_dl_id: Option<&str>,
+) -> Result<NzbPlayOutcome, DebridError> {
+    match service {
+        "torbox" => {
+            let tb = TorBox::new(http);
+            torbox_usenet::resolve_nzb(
+                &tb,
+                api_key,
+                guid,
+                nzb_bytes,
+                hint,
+                cached_dl_id,
+                Duration::from_millis(700),
+            )
+            .await
+        }
+        "premiumize" => {
+            let pm = Premiumize::new(http);
+            premiumize_usenet::resolve_nzb(
+                &pm,
+                api_key,
+                guid,
+                nzb_bytes,
+                hint,
+                cached_dl_id,
+                Duration::from_millis(1000),
+            )
+            .await
+        }
+        // `handle` já recusou outro serviço antes de chegar aqui.
+        _ => Ok(NzbPlayOutcome::Pending { download_id: None }),
     }
 }
 
@@ -131,7 +175,11 @@ async fn fetch_nzb_cached(guid: &str) -> Result<Vec<u8>, &'static str> {
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
         .ok()
-        .and_then(|m| m.get(&key).filter(|(_, exp)| *exp > now).map(|(b, _)| b.clone()))
+        .and_then(|m| {
+            m.get(&key)
+                .filter(|(_, exp)| *exp > now)
+                .map(|(b, _)| b.clone())
+        })
     {
         return Ok(bytes);
     }
@@ -167,7 +215,11 @@ fn get_dl_memo(key: &str) -> Option<String> {
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
         .ok()
-        .and_then(|m| m.get(key).filter(|(_, exp)| *exp > now).map(|(v, _)| v.clone()))
+        .and_then(|m| {
+            m.get(key)
+                .filter(|(_, exp)| *exp > now)
+                .map(|(v, _)| v.clone())
+        })
 }
 
 fn set_dl_memo(key: &str, val: &str) {
@@ -179,7 +231,10 @@ fn set_dl_memo(key: &str, val: &str) {
         if map.len() > 500 {
             map.retain(|_, (_, exp)| *exp > now);
         }
-        map.insert(key.to_string(), (val.to_string(), now + NZBDL_TTL_SECS * 1000));
+        map.insert(
+            key.to_string(),
+            (val.to_string(), now + NZBDL_TTL_SECS * 1000),
+        );
     }
 }
 
@@ -223,7 +278,12 @@ mod tests {
             "ds": "torbox",
             "dk": "tb-key"
         }));
-        let res = handle(&format!("/{seg}/resolve-nzb/a08d5e832204d168af67d033ae7e2236"), Some("sig=deadbeef"), "sec").await;
+        let res = handle(
+            &format!("/{seg}/resolve-nzb/a08d5e832204d168af67d033ae7e2236"),
+            Some("sig=deadbeef"),
+            "sec",
+        )
+        .await;
         assert_eq!(res.status(), StatusCode::FORBIDDEN);
     }
 

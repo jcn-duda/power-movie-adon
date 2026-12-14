@@ -15,15 +15,31 @@ const MAX_POLLS: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NzbPlayOutcome {
-    Ready { url: String, download_id: String },
-    Pending { download_id: Option<String> },
+    Ready {
+        url: String,
+        download_id: String,
+    },
+    Pending {
+        download_id: Option<String>,
+    },
+    /// O download lembrado não existe mais no debrid e não veio `.nzb` para
+    /// criar outro: o chamador baixa o `.nzb` e chama de novo. Assim o play
+    /// que reaproveita um download não gasta um `t=get` do NZBGeek.
+    NeedNzb,
 }
 
-pub fn multipart_nzb_body(boundary: &str, fields: &[(&str, &str)], filename: &str, nzb: &[u8]) -> Vec<u8> {
+pub fn multipart_nzb_body(
+    boundary: &str,
+    fields: &[(&str, &str)],
+    filename: &str,
+    nzb: &[u8],
+) -> Vec<u8> {
     let mut body = Vec::with_capacity(nzb.len() + 512);
     for (k, v) in fields {
         body.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
-        body.extend_from_slice(format!("Content-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").as_bytes());
+        body.extend_from_slice(
+            format!("Content-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").as_bytes(),
+        );
     }
     body.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
     body.extend_from_slice(
@@ -38,7 +54,7 @@ pub async fn resolve_nzb(
     tb: &TorBox,
     api_key: &str,
     guid: &str,
-    nzb_bytes: &[u8],
+    nzb_bytes: Option<&[u8]>,
     hint: &PlayHint,
     cached_dl_id: Option<&str>,
     poll_wait: Duration,
@@ -62,6 +78,9 @@ pub async fn resolve_nzb(
         }
     }
 
+    let Some(nzb_bytes) = nzb_bytes else {
+        return Ok(NzbPlayOutcome::NeedNzb);
+    };
     let boundary = "----AdomNzbBoundary7MA4YWxkTrZu0gW";
     let body = multipart_nzb_body(boundary, &[], &format!("{guid}.nzb"), nzb_bytes);
     let url = format!("{}/usenet/createusenetdownload", tb.base);
@@ -72,7 +91,10 @@ pub async fn resolve_nzb(
             url,
             headers: vec![
                 ("Authorization".into(), format!("Bearer {api_key}")),
-                ("Content-Type".into(), format!("multipart/form-data; boundary={boundary}")),
+                (
+                    "Content-Type".into(),
+                    format!("multipart/form-data; boundary={boundary}"),
+                ),
             ],
             body: Some(body),
             timeout: CALL_TIMEOUT,
@@ -122,7 +144,11 @@ fn map_torbox_err(err: DebridError) -> DebridError {
     err
 }
 
-async fn fetch_entry(tb: &TorBox, api_key: &str, dl_id: &str) -> Result<Option<Value>, DebridError> {
+async fn fetch_entry(
+    tb: &TorBox,
+    api_key: &str,
+    dl_id: &str,
+) -> Result<Option<Value>, DebridError> {
     let url = format!("{}/usenet/mylist?id={dl_id}", tb.base);
     let res = tb
         .client
@@ -165,7 +191,10 @@ async fn request_link(
     }
     let mut items: Vec<(String, DebridFile)> = Vec::with_capacity(files.len());
     for f in &files {
-        let Some(id) = f.get("id").map(|v| v.to_string().trim_matches('"').to_string()) else {
+        let Some(id) = f
+            .get("id")
+            .map(|v| v.to_string().trim_matches('"').to_string())
+        else {
             continue;
         };
         let path = f

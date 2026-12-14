@@ -15,7 +15,9 @@ use crate::orchestrator::collect::{CollectBatch, CollectJob, Collector};
 use crate::orchestrator::live_state::LiveBatchState;
 use crate::raw_item::{known_size, RawItem};
 
-pub fn try_nzbgeek_collector_from_env(raw_store: Option<Arc<dyn RawStore>>) -> Option<NzbgeekCollector> {
+pub fn try_nzbgeek_collector_from_env(
+    raw_store: Option<Arc<dyn RawStore>>,
+) -> Option<NzbgeekCollector> {
     match NzbgeekCollector::from_env(raw_store) {
         Ok(c) => Some(c),
         Err(err) => {
@@ -80,13 +82,18 @@ impl Collector for NzbgeekCollector {
             } else {
                 NzbgeekMediaType::Movie
             };
-            let title = if job.query.trim().is_empty() {
-                job.names.first().cloned()
-            } else {
-                Some(job.query.clone())
-            };
+            // Nome PURO da obra: o cliente acrescenta `SxxEyy` sozinho. A
+            // `job.query` de série já vem como "Nome S01E02" e, repassada,
+            // virava "Nome S01E02 S01E02" — o NZBGeek devolvia 0.
+            let title = job
+                .names
+                .first()
+                .filter(|name| !name.trim().is_empty())
+                .cloned()
+                .or_else(|| (!job.query.trim().is_empty()).then(|| job.query.clone()));
             let now = now_ms();
-            let timeout_override_ms = (job.deadline_at > now).then(|| (job.deadline_at - now) as u64);
+            let timeout_override_ms =
+                (job.deadline_at > now).then(|| (job.deadline_at - now) as u64);
             let args = NzbgeekSearchArgs {
                 media_type,
                 imdb_id: job.imdb_id.clone(),
@@ -101,7 +108,6 @@ impl Collector for NzbgeekCollector {
                 .await;
             match outcome {
                 NzbgeekOutcome::Items(items) => {
-                    eprintln!("[nzb] collect {} => {} item(ns)", job.imdb_id, items.len());
                     let live = if items.is_empty() {
                         live_state(false, true)
                     } else {
@@ -161,6 +167,9 @@ mod tests {
         assert!(item.is_nzb());
         assert!(item.is_br);
         assert_eq!(item.indexer.as_deref(), Some("nzbgeek"));
-        assert_eq!(item.nzb_id.as_deref(), Some("a08d5e832204d168af67d033ae7e2236"));
+        assert_eq!(
+            item.nzb_id.as_deref(),
+            Some("a08d5e832204d168af67d033ae7e2236")
+        );
     }
 }

@@ -15,7 +15,9 @@ use crate::cache::RawStore;
 use super::breaker::{now_ms, DailyQuota, NzbBreaker};
 use super::config::NzbgeekConfig;
 use super::parse::{is_valid_nzb_guid, parse_newznab_json};
-use super::types::{NzbDownloadError, NzbgeekMediaType, NzbgeekOutcome, NzbgeekRawItem, NzbgeekSearchArgs};
+use super::types::{
+    NzbDownloadError, NzbgeekMediaType, NzbgeekOutcome, NzbgeekRawItem, NzbgeekSearchArgs,
+};
 
 #[derive(Clone)]
 pub struct NzbgeekClient {
@@ -136,9 +138,6 @@ impl NzbgeekClient {
                 }
                 match parse_newznab_json(&bytes) {
                     Ok(items) => {
-                        if items.is_empty() {
-                            eprintln!("[nzb] 0 itens HTTP {status} bytes={} para {}", bytes.len(), args.imdb_id);
-                        }
                         self.breaker.note_success();
                         if let Some(store) = raw_store {
                             let ttl = if items.is_empty() {
@@ -218,6 +217,34 @@ pub fn raw_cache_key(args: &NzbgeekSearchArgs) -> String {
     }
 }
 
+/// Tira um `SxxEyy`/`Sxx` FINAL do título. O marcador é acrescentado aqui a
+/// partir de `season`/`episode`; um título que já o trouxesse sairia com ele
+/// duplicado ("Nome S01E02 S01E02"), e o NZBGeek devolve 0 para isso.
+fn strip_episode_marker(title: &str) -> &str {
+    let trimmed = title.trim();
+    let Some((head, last)) = trimmed.rsplit_once(' ') else {
+        return trimmed;
+    };
+    let bytes = last.as_bytes();
+    let is_marker = bytes.len() >= 2 && bytes[0].eq_ignore_ascii_case(&b's') && {
+        let rest = &last[1..];
+        let (season, episode) = match rest.find(|c: char| c == 'e' || c == 'E') {
+            Some(idx) => (&rest[..idx], Some(&rest[idx + 1..])),
+            None => (rest, None),
+        };
+        !season.is_empty()
+            && season.bytes().all(|b| b.is_ascii_digit())
+            && episode.map_or(true, |e| {
+                !e.is_empty() && e.bytes().all(|b| b.is_ascii_digit())
+            })
+    };
+    if is_marker {
+        head.trim_end()
+    } else {
+        trimmed
+    }
+}
+
 fn build_search_url(cfg: &NzbgeekConfig, args: &NzbgeekSearchArgs) -> Option<Url> {
     let mut url = Url::parse(&cfg.url).ok()?;
     match args.media_type {
@@ -233,7 +260,11 @@ fn build_search_url(cfg: &NzbgeekConfig, args: &NzbgeekSearchArgs) -> Option<Url
                 .append_pair("apikey", &cfg.api_key);
         }
         NzbgeekMediaType::Series => {
-            let title = args.title.as_deref().map(str::trim).filter(|t| !t.is_empty())?;
+            let title = args
+                .title
+                .as_deref()
+                .map(strip_episode_marker)
+                .filter(|t| !t.is_empty())?;
             let q = match (args.season, args.episode) {
                 (Some(s), Some(e)) => format!("{title} S{s:02}E{e:02}"),
                 (Some(s), None) => format!("{title} S{s:02}"),
@@ -247,4 +278,64 @@ fn build_search_url(cfg: &NzbgeekConfig, args: &NzbgeekSearchArgs) -> Option<Url
         }
     }
     Some(url)
+}
+
+#[cfg(test)]
+mod query_tests {
+    use super::*;
+
+    fn series(title: &str, season: Option<u32>, episode: Option<u32>) -> String {
+        let cfg = NzbgeekConfig {
+            enabled: true,
+            api_key: "k".into(),
+            ..NzbgeekConfig::default()
+        };
+        let args = NzbgeekSearchArgs {
+            media_type: NzbgeekMediaType::Series,
+            imdb_id: "tt0903747".into(),
+            title: Some(title.into()),
+            season,
+            episode,
+            timeout_override_ms: None,
+        };
+        let url = build_search_url(&cfg, &args).expect("url");
+        url.query_pairs()
+            .find(|(k, _)| k == "q")
+            .map(|(_, v)| v.into_owned())
+            .expect("q")
+    }
+
+    #[test]
+    fn serie_nao_duplica_marcador_de_episodio() {
+        assert_eq!(
+            series("Breaking Bad", Some(1), Some(1)),
+            "Breaking Bad S01E01"
+        );
+        assert_eq!(
+            series("Breaking Bad S01E01", Some(1), Some(1)),
+            "Breaking Bad S01E01"
+        );
+        assert_eq!(
+            series("Breaking Bad s01", Some(1), Some(2)),
+            "Breaking Bad S01E02"
+        );
+        assert_eq!(
+            series("Breaking Bad S01", Some(1), None),
+            "Breaking Bad S01"
+        );
+    }
+
+    #[test]
+    fn nome_que_termina_em_token_parecido_fica_intacto() {
+        // "S" sozinho, "Se7en" e "Season" não são marcador.
+        assert_eq!(
+            series("Agents of S", Some(1), Some(1)),
+            "Agents of S S01E01"
+        );
+        assert_eq!(
+            series("Projeto Season", Some(2), Some(3)),
+            "Projeto Season S02E03"
+        );
+        assert_eq!(series("Se7en", Some(1), Some(1)), "Se7en S01E01");
+    }
 }

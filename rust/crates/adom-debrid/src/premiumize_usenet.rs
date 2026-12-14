@@ -18,7 +18,7 @@ pub async fn resolve_nzb(
     pm: &Premiumize,
     api_key: &str,
     guid: &str,
-    nzb_bytes: &[u8],
+    nzb_bytes: Option<&[u8]>,
     hint: &PlayHint,
     cached_dl_id: Option<&str>,
     poll_wait: Duration,
@@ -42,6 +42,9 @@ pub async fn resolve_nzb(
         }
     }
 
+    let Some(nzb_bytes) = nzb_bytes else {
+        return Ok(NzbPlayOutcome::NeedNzb);
+    };
     let boundary = "----AdomPmNzbBoundary7MA4YWxkTrZu0gW";
     let body = multipart_nzb_body(
         boundary,
@@ -145,43 +148,7 @@ async fn resolve_finished(
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
     {
-        let url = format!("{}/folder/list?apikey={api_key}&id={folder_id}", pm.base);
-        let res = pm
-            .client
-            .json(Call {
-                method: Method::GET,
-                url,
-                headers: Vec::new(),
-                body: None,
-                timeout: CALL_TIMEOUT,
-                abort_safe: false,
-            })
-            .await?;
-        let content = res
-            .and_then(|v| v.get("content").cloned())
-            .and_then(|v| match v {
-                Value::Array(arr) => Some(arr),
-                _ => None,
-            })
-            .unwrap_or_default();
-        let mut items: Vec<(DebridFile, String)> = Vec::new();
-        for f in content
-            .iter()
-            .filter(|item| item.get("type").and_then(Value::as_str) == Some("file"))
-        {
-            let path = f
-                .get("name")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string();
-            let size = f.get("size").and_then(Value::as_f64).unwrap_or(0.0);
-            let link = f
-                .get("link")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string();
-            items.push((DebridFile { path, size }, link));
-        }
+        let items = list_folder_files(pm, api_key, folder_id).await?;
         if items.is_empty() {
             return Ok(None);
         }
@@ -221,4 +188,148 @@ async fn resolve_finished(
             .filter(|u| !u.is_empty()));
     }
     Ok(None)
+}
+
+/// Até onde descer nas subpastas do transfer. O NZB costuma extrair numa
+/// pasta própria (às vezes duas: release/Sample); mais fundo que isso é lixo.
+const MAX_FOLDER_DEPTH: usize = 3;
+/// Teto de `folder/list` por play: cada chamada custa ~8s no pior caso.
+const MAX_FOLDER_CALLS: usize = 6;
+
+/// Arquivos do transfer, descendo nas subpastas. Ler só o primeiro nível
+/// deixava o play em "ainda baixando" para sempre quando o NZB extraía numa
+/// subpasta: a raiz não tinha vídeo e a lista vazia vira `None`.
+/// O `path` leva a subpasta na frente (`pasta/arquivo.mkv`), como no torrent:
+/// o `pick_file` decide pelo nome do arquivo e só cai no caminho se precisar.
+async fn list_folder_files(
+    pm: &Premiumize,
+    api_key: &str,
+    root_id: &str,
+) -> Result<Vec<(DebridFile, String)>, DebridError> {
+    let mut items: Vec<(DebridFile, String)> = Vec::new();
+    let mut pending: Vec<(String, String, usize)> = vec![(root_id.to_string(), String::new(), 0)];
+    let mut calls = 0;
+    while let Some((folder_id, prefix, depth)) = pending.pop() {
+        if calls >= MAX_FOLDER_CALLS {
+            break;
+        }
+        calls += 1;
+        let url = format!("{}/folder/list?apikey={api_key}&id={folder_id}", pm.base);
+        let res = pm
+            .client
+            .json(Call {
+                method: Method::GET,
+                url,
+                headers: Vec::new(),
+                body: None,
+                timeout: CALL_TIMEOUT,
+                abort_safe: false,
+            })
+            .await?;
+        let content = res
+            .and_then(|v| v.get("content").cloned())
+            .and_then(|v| match v {
+                Value::Array(arr) => Some(arr),
+                _ => None,
+            })
+            .unwrap_or_default();
+        for entry in &content {
+            let name = entry.get("name").and_then(Value::as_str).unwrap_or("");
+            let path = if prefix.is_empty() {
+                name.to_string()
+            } else {
+                format!("{prefix}/{name}")
+            };
+            match entry.get("type").and_then(Value::as_str) {
+                Some("file") => {
+                    let size = entry.get("size").and_then(Value::as_f64).unwrap_or(0.0);
+                    let link = entry
+                        .get("link")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    items.push((DebridFile { path, size }, link));
+                }
+                Some("folder") if depth + 1 < MAX_FOLDER_DEPTH => {
+                    if let Some(id) = entry
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                    {
+                        pending.push((id.to_string(), path, depth + 1));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(items)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use axum::extract::Query;
+    use axum::routing::get;
+    use axum::{Json, Router};
+    use serde_json::json;
+    use tokio::net::TcpListener;
+
+    use super::*;
+    use crate::HttpClient;
+
+    async fn folder_list(Query(q): Query<HashMap<String, String>>) -> Json<Value> {
+        // Raiz: só um .nfo e a pasta da release; o vídeo mora na subpasta.
+        match q.get("id").map(String::as_str) {
+            Some("root") => Json(json!({"status": "success", "content": [
+                {"type": "file", "name": "info.nfo", "size": 2000, "link": "https://cdn/nfo"},
+                {"type": "folder", "name": "Filme.2024.1080p", "id": "sub"}
+            ]})),
+            Some("sub") => Json(json!({"status": "success", "content": [
+                {"type": "file", "name": "Filme.2024.1080p.mkv", "size": 4_000_000_000u64, "link": "https://cdn/filme"}
+            ]})),
+            _ => Json(json!({"status": "success", "content": []})),
+        }
+    }
+
+    async fn pm_mock() -> Premiumize {
+        let app = Router::new().route("/folder/list", get(folder_list));
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        let mut pm = Premiumize::new(HttpClient::new().expect("http"));
+        pm.base = format!("http://{addr}");
+        pm
+    }
+
+    #[tokio::test]
+    async fn transfer_pronto_acha_video_dentro_de_subpasta() {
+        let pm = pm_mock().await;
+        let entry = json!({"status": "finished", "folder_id": "root"});
+        let url = resolve_finished(&pm, "k", &entry, &PlayHint::default())
+            .await
+            .expect("ok");
+        assert_eq!(url.as_deref(), Some("https://cdn/filme"));
+    }
+
+    #[tokio::test]
+    async fn sem_download_lembrado_e_sem_nzb_pede_o_nzb_sem_rede() {
+        let mut pm = Premiumize::new(HttpClient::new().expect("http"));
+        pm.base = "http://127.0.0.1:9".into();
+        let out = resolve_nzb(
+            &pm,
+            "k",
+            "a08d5e832204d168af67d033ae7e2236",
+            None,
+            &PlayHint::default(),
+            None,
+            Duration::ZERO,
+        )
+        .await
+        .expect("ok");
+        assert_eq!(out, NzbPlayOutcome::NeedNzb);
+    }
 }
