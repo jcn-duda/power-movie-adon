@@ -11,7 +11,7 @@
 import { magnetForPlay, pickFile } from '../../../../src/debrid/common.js';
 import * as metrics from '../../../../src/utils/metrics.js';
 import { assertDubbedFiles, recordFileEvidence } from '../audio-audit.js';
-import { call } from '../../../../src/debrid/premiumize.js';
+import { call, accountStatus, checkCached } from './premiumize-http.js';
 import type { PlayHint, TorrentStatusEntry } from '../../../../types/domain.js';
 
 /**
@@ -190,4 +190,4 @@ export async function removeTorrent(apiKey: string, id: string | number) {
   }
 }
 
-export const bodies = { resolveLink, enqueue, torrentStatus, removeTorrent };
+export const bodies = { accountStatus, checkCached, resolveLink, enqueue, torrentStatus, removeTorrent };

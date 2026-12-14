@@ -14,7 +14,7 @@ import * as log from '../../../../src/utils/logger.js';
 import * as held from '../protected.js';
 import { accountScope } from '../../../../src/utils/request-key.js';
 import { markerIdIndex } from '../../../../src/providers/autofetch-marker.js';
-import { id, call } from '../../../../src/debrid/premiumize.js';
+import { id, call } from './premiumize-http.js';
 import {
   removeTorrent, resolveTransfer, transferHash, STALLED_TRANSFER,
 } from './premiumize.js';

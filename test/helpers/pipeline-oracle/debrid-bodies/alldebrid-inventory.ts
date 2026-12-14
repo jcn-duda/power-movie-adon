@@ -1,8 +1,8 @@
-import config from '../config.js';
-import * as log from '../utils/logger.js';
-import * as metrics from '../utils/metrics.js';
-import { kvForget, kvPeek, kvSet } from '../utils/native-kv.js';
-import { prefix } from '../utils/cache-keys.js';
+import config from '../../../../src/config.js';
+import * as log from '../../../../src/utils/logger.js';
+import * as metrics from '../../../../src/utils/metrics.js';
+import { kvForget, kvPeek, kvSet } from '../../../../src/utils/native-kv.js';
+import { prefix } from '../../../../src/utils/cache-keys.js';
 import { call, type AllDebridMagnet } from './alldebrid-api.js';
 
 /**

@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import config from '../src/config.js';
-import * as alldebrid from '../src/debrid/alldebrid.js';
+import * as alldebrid from './helpers/pipeline-oracle/debrid-bodies/alldebrid-http.js';
 import { bodies as alldebridBodies } from './helpers/pipeline-oracle/debrid-bodies/alldebrid.js';
 import * as held from './helpers/pipeline-oracle/protected.js';
 import * as metrics from '../src/utils/metrics.js';

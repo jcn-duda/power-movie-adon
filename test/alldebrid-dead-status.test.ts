@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import debrid from '../src/debrid/index.js';
-import { isDeadMagnet, DEAD } from '../src/debrid/alldebrid-api.js';
+import { isDeadMagnet, DEAD } from './helpers/pipeline-oracle/debrid-bodies/alldebrid-api.js';
 import type { DebridAdapter } from '../types/domain.js';
 import { withBodies } from './helpers/pipeline-oracle/debrid-bodies/index.js';
 

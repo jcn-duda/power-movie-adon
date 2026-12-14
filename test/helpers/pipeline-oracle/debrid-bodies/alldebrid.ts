@@ -22,10 +22,11 @@ import { batched, pickFile, wait } from '../../../../src/debrid/common.js';
 import * as held from '../protected.js';
 import * as log from '../../../../src/utils/logger.js';
 import * as metrics from '../../../../src/utils/metrics.js';
-import { call, flattenFiles, id } from '../../../../src/debrid/alldebrid-api.js';
+import { call, flattenFiles, id } from './alldebrid-api.js';
+import { accountStatus } from './alldebrid-http.js';
 import { magnetFiles, deleteMagnets as dropMagnets } from './alldebrid-catalog.js';
 import { recordFileSizes } from '../../../../src/debrid/file-sizes.js';
-import { preexisting, knownBefore, rememberSubmitted, forgetSubmitted } from '../../../../src/debrid/alldebrid-inventory.js';
+import { preexisting, knownBefore, rememberSubmitted, forgetSubmitted } from './alldebrid-inventory.js';
 import { skipCleanup } from '../alldebrid-cleanup.js';
 import { raceWithDeadline } from '../../../../src/utils/deadline.js';
 import { mayDeleteHash } from '../../../../src/utils/rust-debrid-clean.js';
@@ -367,4 +368,4 @@ export async function resolveLink(apiKey: string, infoHash: string, { season, ep
 
 // `enqueue`/`torrentStatus`/`removeTorrent` (autofetch) vêm do sibling
 // `alldebrid-autofetch.ts`, que saiu de `src/debrid/alldebrid-play.ts`.
-export const bodies = { checkCached, resolveLink, ...autofetchBodies };
+export const bodies = { accountStatus, checkCached, resolveLink, ...autofetchBodies };

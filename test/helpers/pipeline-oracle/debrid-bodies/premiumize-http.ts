@@ -1,9 +1,9 @@
-import config from '../config.js';
+import config from '../../../../src/config.js';
 import {
   json, batched,
   AuthError, QuotaError, RateLimitError,
-} from './common.js';
-import { recordTorrentTotal } from './file-sizes.js';
+} from '../../../../src/debrid/common.js';
+import { recordTorrentTotal } from '../../../../src/debrid/file-sizes.js';
 import { apiBaseFromEnv } from './api-base.js';
 
 const API = 'https://www.premiumize.me/api';

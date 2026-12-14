@@ -12,7 +12,7 @@ import { annotateEpisodeSizes, packHashesMissingFiles, streamTitleBytes, streamS
 import { recordFileSizes, peekFileSizes, clearFileSizes } from '../src/debrid/file-sizes.js';
 import { kvKeys, kvRemaining } from '../src/utils/native-kv.js';
 import { prefix } from '../src/utils/cache-keys.js';
-import * as torbox from '../src/debrid/torbox.js';
+import * as torbox from './helpers/pipeline-oracle/debrid-bodies/torbox-http.js';
 import * as runtime from '../src/runtime.js';
 import { applyDebrid } from './helpers/pipeline-oracle/index.js';
 import { stubFetch } from './helpers/stub.js';

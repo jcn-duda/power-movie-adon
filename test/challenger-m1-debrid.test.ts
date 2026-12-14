@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import config from '../src/config.js';
-import * as alldebrid from '../src/debrid/alldebrid.js';
+import * as alldebrid from './helpers/pipeline-oracle/debrid-bodies/alldebrid-http.js';
 import { bodies as alldebridBodies } from './helpers/pipeline-oracle/debrid-bodies/alldebrid.js';
 import debrid from '../src/debrid/index.js';
 import debridCheck from './helpers/pipeline-oracle/debrid-check.js';

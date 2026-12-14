@@ -34,7 +34,7 @@ import * as metrics from '../../../src/utils/metrics.js';
 import { assertSafeTestDb } from '../db-guard.js';
 import { brOriginMark } from './br-origin.js';
 import { forget as inventoryMemoForget } from './inventory-memo.js';
-import { id as adapterId } from '../../../src/debrid/alldebrid-api.js';
+import { id as adapterId } from './debrid-bodies/alldebrid-api.js';
 
 assertSafeTestDb('alldebrid-reupload');
 

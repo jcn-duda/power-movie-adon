@@ -21,7 +21,7 @@ import {
   resetSubmittedForTests,
   submittedAt,
   forgetSubmitted,
-} from '../src/debrid/alldebrid-inventory.js';
+} from './helpers/pipeline-oracle/debrid-bodies/alldebrid-inventory.js';
 import { enqueue, waitProvenanceReference } from './helpers/pipeline-oracle/debrid-bodies/alldebrid-autofetch.js';
 
 const adsubKey = (account: string, hash: string) => `${prefix('adsub')}${account}:${hash}`;

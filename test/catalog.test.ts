@@ -16,7 +16,7 @@ import config from '../src/config.js';
 import * as catalog from './helpers/pipeline-oracle/catalog/catalog.js';
 import * as held from './helpers/pipeline-oracle/protected.js';
 import * as releaseIndex from '../src/utils/release-index.js';
-import type { AllDebridMagnetRow } from '../src/debrid/alldebrid.js';
+import type { AllDebridMagnetRow } from './helpers/pipeline-oracle/debrid-bodies/alldebrid-http.js';
 
 // Banco isolado por teste: o módulo abre lazy; o primeiro `open(tmp)` define
 // o banco, e `resetForTests()` fecha/esquece o path para o próximo open.

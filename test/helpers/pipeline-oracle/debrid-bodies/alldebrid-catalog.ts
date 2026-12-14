@@ -24,8 +24,8 @@ import {
   flattenFiles,
   type AllDebridMagnet,
   type AllDebridMagnetRow,
-} from '../../../../src/debrid/alldebrid-api.js';
-import { knownBefore, preexisting } from '../../../../src/debrid/alldebrid-inventory.js';
+} from './alldebrid-api.js';
+import { knownBefore, preexisting } from './alldebrid-inventory.js';
 import type { DebridFile } from '../../../../src/debrid/file-selector.js';
 
 /**

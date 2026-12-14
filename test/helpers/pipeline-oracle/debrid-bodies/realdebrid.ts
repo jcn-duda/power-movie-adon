@@ -9,7 +9,8 @@ import * as rdLedger from '../rd-ledger.js';
 import type { TorrentStatusEntry } from '../../../../types/domain.js';
 import {
   READY, WORKING, listTorrents, rawRemoveTorrent,
-} from '../../../../src/debrid/realdebrid-core.js';
+} from './realdebrid-core.js';
+import { accountStatus } from './realdebrid-http.js';
 
 /**
  * O Real-Debrid aposentou o /torrents/instantAvailability: não há mais como
@@ -90,5 +91,5 @@ async function removeTorrent(apiKey: string, id: string | number) {
 }
 
 export const bodies = {
-  checkCached, inventory, torrentStatus, removeTorrent,
+  accountStatus, checkCached, inventory, torrentStatus, removeTorrent,
 };

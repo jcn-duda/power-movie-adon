@@ -7,7 +7,7 @@ import config from '../src/config.js';
 import * as autofetch from '../src/providers/autofetch.js';
 import * as accountGate from './helpers/pipeline-oracle/autofetch-account-gate.js';
 import debrid from '../src/debrid/index.js';
-import * as torbox from '../src/debrid/torbox.js';
+import * as torbox from './helpers/pipeline-oracle/debrid-bodies/torbox-http.js';
 import type { AccountStatus, DebridAdapter } from '../types/domain.js';
 
 const originalPauseAt = config.debrid.autoFetchPauseAt;

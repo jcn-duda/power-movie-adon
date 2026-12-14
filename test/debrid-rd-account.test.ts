@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as realdebrid from '../src/debrid/realdebrid.js';
+import * as realdebrid from './helpers/pipeline-oracle/debrid-bodies/realdebrid-http.js';
 import { bodies as rdBodies } from './helpers/pipeline-oracle/debrid-bodies/realdebrid.js';
 import * as memo from './helpers/pipeline-oracle/inventory-memo.js';
 import * as cache from '../src/utils/cache.js';

@@ -1,7 +1,7 @@
-import config from '../config.js';
-import { json, batched, QuotaError, RateLimitError } from './common.js';
-import type { AccountStatus } from '../../types/domain.js';
-import { recordFileSizes } from './file-sizes.js';
+import config from '../../../../src/config.js';
+import { json, batched, QuotaError, RateLimitError } from '../../../../src/debrid/common.js';
+import type { AccountStatus } from '../../../../types/domain.js';
+import { recordFileSizes } from '../../../../src/debrid/file-sizes.js';
 
 const API = 'https://api.torbox.app/v1/api';
 // O plano Pro documenta o maior teto (10 slots; Free/Essential/Standard têm

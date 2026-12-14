@@ -10,7 +10,7 @@
 import config from '../../src/config.js';
 import { prefix } from '../../src/utils/cache-keys.js';
 import * as metrics from '../../src/utils/metrics.js';
-import { preexisting } from '../../src/debrid/alldebrid-inventory.js';
+import { preexisting } from './pipeline-oracle/debrid-bodies/alldebrid-inventory.js';
 import { assertSafeTestDb } from './db-guard.js';
 
 // O dublê grava marker/`adrm` no KV nativo: sem setup-env o destino é o

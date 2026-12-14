@@ -1,9 +1,9 @@
 import {
   json,
   AuthError, isAuthError, QuotaError, isQuotaError,
-} from './common.js';
-import type { InventoryItem } from '../../types/domain.js';
-import type { DebridFile } from './file-selector.js';
+} from '../../../../src/debrid/common.js';
+import type { InventoryItem } from '../../../../types/domain.js';
+import type { DebridFile } from '../../../../src/debrid/file-selector.js';
 
 // v4.1: a AllDebrid descontinuou /v4/magnet/status ("DISCONTINUED"), o que
 // fazia toda resolução falhar com 502. upload e link/unlock respondem em ambas.

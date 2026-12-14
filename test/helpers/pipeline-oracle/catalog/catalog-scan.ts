@@ -11,7 +11,7 @@ import * as metrics from '../../../../src/utils/metrics.js';
 import { fileEvidence, snapshotAllWorks } from '../../../../src/utils/release-index.js';
 import { releaseStatus } from '../coverage/br-coverage.js';
 import type { OperatorCtx } from '../coverage/br-coverage.js';
-import type { AllDebridMagnetRow } from '../../../../src/debrid/alldebrid.js';
+import type { AllDebridMagnetRow } from '../debrid-bodies/alldebrid-http.js';
 import { engine, configOperatorAdapter, upsertRow } from './catalog-rows.js';
 import { classifyByTitle, classifyWithEvidence } from '../catalog-classify.js';
 import type { Proof } from '../catalog-classify.js';

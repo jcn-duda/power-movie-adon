@@ -10,7 +10,7 @@
 import { magnetForPlay, pickFile, wait } from '../../../../src/debrid/common.js';
 import * as log from '../../../../src/utils/logger.js';
 import { assertDubbedFiles, recordFileEvidence } from '../audio-audit.js';
-import { call, rowState } from '../../../../src/debrid/torbox.js';
+import { call, rowState, accountStatus, checkCached } from './torbox-http.js';
 import type { PlayHint, TorrentStatusEntry } from '../../../../types/domain.js';
 
 /**
@@ -121,4 +121,4 @@ export async function removeTorrent(apiKey: string, id: string | number) {
   }
 }
 
-export const bodies = { resolveLink, enqueue, inventory, torrentStatus, removeTorrent };
+export const bodies = { accountStatus, checkCached, resolveLink, enqueue, inventory, torrentStatus, removeTorrent };

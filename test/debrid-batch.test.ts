@@ -6,8 +6,8 @@ import debrid from '../src/debrid/index.js';
 import debridCheck from './helpers/pipeline-oracle/debrid-check.js';
 import * as runtime from '../src/runtime.js';
 import * as metrics from '../src/utils/metrics.js';
-import * as premiumize from '../src/debrid/premiumize.js';
-import * as torbox from '../src/debrid/torbox.js';
+import * as premiumize from './helpers/pipeline-oracle/debrid-bodies/premiumize-http.js';
+import * as torbox from './helpers/pipeline-oracle/debrid-bodies/torbox-http.js';
 import type { DebridAdapter } from '../types/domain.js';
 
 // O lote de checagem de cache é o ponto onde "não perguntei" virava "não tem":

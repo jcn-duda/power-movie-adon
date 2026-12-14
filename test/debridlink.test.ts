@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
-import * as debridlink from '../src/debrid/debridlink.js';
+import * as debridlink from './helpers/pipeline-oracle/debrid-bodies/debridlink-http.js';
 import { bodies as dlBodies } from './helpers/pipeline-oracle/debrid-bodies/debridlink.js';
 import debrid from '../src/debrid/index.js';
 

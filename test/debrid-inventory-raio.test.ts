@@ -159,7 +159,7 @@ test('hash com play comprovado nesta conta volta com ⚡ pelo histórico', async
 test('histórico não inventa ⚡ em adaptador que sabe checar cache', async () => {
   const magnetdb = await import('../src/utils/magnetdb.js');
   const magnetdbWrites = await import('./helpers/pipeline-oracle/play/magnetdb-writes.js');
-  const alldebrid = await import('../src/debrid/alldebrid.js');
+  const alldebrid = await import('./helpers/pipeline-oracle/debrid-bodies/alldebrid-http.js');
   assert.equal(alldebrid.cacheCheck, true, 'premissa do teste: a AllDebrid checa cache');
 
   magnetdbWrites.markAlive('alldebrid', KEY, [FORA]);

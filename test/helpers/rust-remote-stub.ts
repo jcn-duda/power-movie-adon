@@ -9,6 +9,7 @@ import * as metrics from '../../src/utils/metrics.js';
 import { BY_ID, current } from '../../src/debrid/registry.js';
 import { isAuthError, isQuotaError, isRateLimitError } from '../../src/debrid/common.js';
 import { withCheckBridge } from './pipeline-oracle/check-bridge.js';
+import { bodiesFor } from './pipeline-oracle/debrid-bodies/index.js';
 
 function errorCode(error: unknown): string | undefined {
   if (!error || typeof error !== 'object' || !('code' in error)) return undefined;
@@ -64,12 +65,12 @@ async function bridgeAccountReply(url: string, init: RequestInit | undefined): P
   const base = process.env.DEBRID_INTERNAL_URL || 'http://127.0.0.1:8710';
   if (!url.startsWith(base) || !url.endsWith('/debrid/account')) return null;
   const body = JSON.parse(String(init?.body ?? '{}')) as { service?: string; apiKey?: string };
-  const adapter = body.service ? BY_ID.get(body.service) : undefined;
-  if (!adapter?.accountStatus || !body.apiKey) {
+  const accountStatusFn = bodiesFor(body.service || '').accountStatus ?? (body.service ? BY_ID.get(body.service)?.accountStatus : undefined);
+  if (!accountStatusFn || !body.apiKey) {
     return new Response(JSON.stringify({ error: 'service_not_ported' }), { status: 501 });
   }
   try {
-    const json = await adapter.accountStatus(body.apiKey);
+    const json = await accountStatusFn(body.apiKey);
     return new Response(JSON.stringify(json), { status: 200, headers: { 'content-type': 'application/json' } });
   } catch (err) {
     const status = isQuotaError(err) ? 402 : isAuthError(err) ? 403 : isRateLimitError(err) ? 429 : 502;

@@ -14,7 +14,7 @@ import { prefix } from '../src/utils/cache-keys.js';
 import { kvForget, kvPeek, kvSet } from '../src/utils/native-kv.js';
 import { accountScope } from '../src/utils/request-key.js';
 import * as metrics from '../src/utils/metrics.js';
-import * as alldebrid from '../src/debrid/alldebrid.js';
+import * as alldebrid from './helpers/pipeline-oracle/debrid-bodies/alldebrid-http.js';
 import { bodies as alldebridBodies } from './helpers/pipeline-oracle/debrid-bodies/alldebrid.js';
 import * as catalog from './helpers/pipeline-oracle/catalog/catalog.js';
 import { deleteMagnets } from './helpers/pipeline-oracle/debrid-bodies/alldebrid-catalog.js';

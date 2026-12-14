@@ -1,6 +1,6 @@
 import * as held from './protected.js';
 import * as metrics from '../../../src/utils/metrics.js';
-import { id } from '../../../src/debrid/alldebrid-api.js';
+import { id } from './debrid-bodies/alldebrid-api.js';
 import { assertSafeTestDb } from '../db-guard.js';
 
 assertSafeTestDb('alldebrid-cleanup');

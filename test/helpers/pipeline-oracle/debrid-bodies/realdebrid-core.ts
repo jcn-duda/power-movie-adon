@@ -5,9 +5,9 @@
  * mora aqui para os módulos irmãos a consumirem sem ciclo — `realdebrid.ts`
  * reexporta esses nomes, preservando a superfície pública de antes da divisão.
  */
-import { json } from './common.js';
-import * as log from '../utils/logger.js';
-import * as metrics from '../utils/metrics.js';
+import { json } from '../../../../src/debrid/common.js';
+import * as log from '../../../../src/utils/logger.js';
+import * as metrics from '../../../../src/utils/metrics.js';
 
 export const id = 'realdebrid';
 export const label = 'Real-Debrid';

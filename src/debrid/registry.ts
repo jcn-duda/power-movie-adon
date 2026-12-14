@@ -3,37 +3,65 @@ import type { DebridAdapter } from '../../types/domain.js';
 import config from '../config.js';
 import * as log from '../utils/logger.js';
 import * as rdOracle from './rd-oracle.js';
-import { wrap as wrapRust, type BridgedAdapter } from './rust-remote.js';
+import { RustWriteError, wrap as wrapRust, type BridgedAdapter } from './rust-remote.js';
 
 /**
- * Registry de serviços de debrid. Cada adaptador expõe a mesma forma:
+ * Registry de serviços de debrid (metadados apenas).
  *
- *   { id, label, cacheCheck, keyUrl, checkCached(apiKey, hashes), ...opcionais }
+ * Os corpos HTTP dos adaptadores saíram de `src/` (D1/D2/D3) e vivem só no
+ * oráculo de teste (`test/helpers/pipeline-oracle/debrid-bodies/`): em
+ * produção, busca, play, conta e live-check passam todos pelo gateway/8710.
  *
- * `resolveLink`/`enqueue` são OPCIONAIS: o play e o autofetch de produção são
- * nativos (gateway) e o Real-Debrid já não tem corpo TS deles.
- *
- * `cacheCheck` é a diferença que mais importa na prática: Real-Debrid e
- * Debrid-Link aposentaram os endpoints de disponibilidade instantânea, então
- * não dá pra saber de antemão o que toca na hora. AllDebrid mede via
- * `/magnet/upload` (`cacheCheck: true`, consulta não abortável). Quem
- * responde `false` faz o orquestrador ignorar o filtro "somente em cache" em
- * vez de esconder a lista inteira.
+ * `accountStatus` nos quatro serviços suportados marca a capacidade na
+ * tabela; chamadas sem a ponte `wrapRust` falham fechado com `RustWriteError`.
  */
-import * as premiumize from './premiumize.js';
-import * as realdebrid from './realdebrid.js';
-import * as alldebrid from './alldebrid.js';
-import * as torbox from './torbox.js';
-import * as debridlink from './debridlink.js';
+const unbridgedAccountStatus = (): Promise<never> =>
+  Promise.reject(new RustWriteError('debrid rust não leu a conta (sem ponte)'));
 
-// Namespace ESM é congelado; os testes trocam métodos do adaptador (mock) e o
-// registry precisa entregar o MESMO objeto mutável que o module.exports dava.
 const ADAPTERS: DebridAdapter[] = [
-  { ...premiumize },
-  { ...realdebrid },
-  { ...alldebrid },
-  { ...torbox },
-  { ...debridlink },
+  {
+    id: 'premiumize',
+    label: 'Premiumize',
+    short: 'PM',
+    cacheCheck: true,
+    keyUrl: 'https://www.premiumize.me/account',
+    accountStatus: unbridgedAccountStatus,
+  },
+  {
+    id: 'realdebrid',
+    label: 'Real-Debrid',
+    short: 'RD',
+    cacheCheck: false,
+    autofetchSource: true,
+    keyUrl: 'https://real-debrid.com/apitoken',
+    accountStatus: unbridgedAccountStatus,
+  },
+  {
+    id: 'alldebrid',
+    label: 'AllDebrid',
+    short: 'AD',
+    cacheCheck: true,
+    abortSafeCacheCheck: false,
+    keyUrl: 'https://alldebrid.com/apikeys',
+    accountStatus: unbridgedAccountStatus,
+  },
+  {
+    id: 'torbox',
+    label: 'TorBox',
+    short: 'TB',
+    cacheCheck: true,
+    enqueueHourlyLimit: 50,
+    keyUrl: 'https://torbox.app/settings',
+    accountStatus: unbridgedAccountStatus,
+  },
+  {
+    id: 'debridlink',
+    label: 'Debrid-Link',
+    short: 'DL',
+    cacheCheck: false,
+    autofetchSource: true,
+    keyUrl: 'https://debrid-link.com/webapp/apikey',
+  },
 ];
 
 const BY_ID = new Map(ADAPTERS.map((a) => [a.id, a]));

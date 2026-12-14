@@ -19,7 +19,7 @@ import { bodies as alldebrid } from './alldebrid.js';
 // `src/debrid/` e entram aqui por serviço.
 type Bodies = Partial<Pick<
   DebridAdapter,
-  'checkCached' | 'resolveLink' | 'enqueue' | 'torrentStatus' | 'removeTorrent' | 'inventory'
+  'accountStatus' | 'checkCached' | 'resolveLink' | 'enqueue' | 'torrentStatus' | 'removeTorrent' | 'inventory'
 >>;
 
 const BY_SERVICE = new Map<string, Bodies>([

@@ -22,7 +22,7 @@ import debrid from '../src/debrid/index.js';
 import debridCheck from './helpers/pipeline-oracle/debrid-check.js';
 import { peekDavail, noteUnavailable } from './helpers/pipeline-oracle/play/davail.js';
 import { enrichInstantWithoutCacheCheck } from './helpers/pipeline-oracle/debrid-instant-steps.js';
-import * as alldebrid from '../src/debrid/alldebrid.js';
+import * as alldebrid from './helpers/pipeline-oracle/debrid-bodies/alldebrid-http.js';
 import { bodies as alldebridBodies } from './helpers/pipeline-oracle/debrid-bodies/alldebrid.js';
 import { markReuploadBlocked, forgetReuploadBlock } from './helpers/pipeline-oracle/alldebrid-reupload.js';
 import { unblockIfInventoryReady } from './helpers/pipeline-oracle/debrid-bodies/alldebrid-autofetch.js';

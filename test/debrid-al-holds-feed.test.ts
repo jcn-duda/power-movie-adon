@@ -22,7 +22,7 @@ import { createApp } from '../src/app.js';
 import { createTestServer } from './e2e/e2e-harness.js';
 import config from '../src/config.js';
 import { accountScope } from '../src/utils/request-key.js';
-import { id as alldebridId } from '../src/debrid/alldebrid-api.js';
+import { id as alldebridId } from './helpers/pipeline-oracle/debrid-bodies/alldebrid-api.js';
 import { hold, release, protectBr, unprotect } from './helpers/pipeline-oracle/protected.js';
 import { warmInventory } from './helpers/pipeline-oracle/debrid-bodies/alldebrid-autofetch.js';
 import { alldebridCleanupFacts } from './helpers/pipeline-oracle/alldebrid-cleanup-facts.js';

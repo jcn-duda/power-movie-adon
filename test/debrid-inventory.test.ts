@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import config from '../src/config.js';
-import * as alldebrid from '../src/debrid/alldebrid.js';
+import * as alldebrid from './helpers/pipeline-oracle/debrid-bodies/alldebrid-http.js';
 import { bodies as alldebridBodies } from './helpers/pipeline-oracle/debrid-bodies/alldebrid.js';
 import { inventory as tbInventory } from './helpers/pipeline-oracle/debrid-bodies/torbox.js';
 import { inventory as oracleInventory } from './helpers/pipeline-oracle/inventory-for.js';

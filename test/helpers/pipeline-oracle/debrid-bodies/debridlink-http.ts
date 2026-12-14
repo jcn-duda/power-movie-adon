@@ -1,4 +1,4 @@
-import { json } from './common.js';
+import { json } from '../../../../src/debrid/common.js';
 import { apiBaseFromEnv } from './api-base.js';
 
 const API = 'https://debrid-link.com/api/v2';

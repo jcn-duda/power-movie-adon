@@ -5,10 +5,10 @@ import {
   batched, isAuthError, AuthError, isQuotaError, QuotaError,
   isRateLimitError, RateLimitError, json,
 } from '../src/debrid/common.js';
-import * as alldebrid from '../src/debrid/alldebrid.js';
+import * as alldebrid from './helpers/pipeline-oracle/debrid-bodies/alldebrid-http.js';
 import { bodies as alldebridBodies } from './helpers/pipeline-oracle/debrid-bodies/alldebrid.js';
-import * as premiumize from '../src/debrid/premiumize.js';
-import * as torbox from '../src/debrid/torbox.js';
+import * as premiumize from './helpers/pipeline-oracle/debrid-bodies/premiumize-http.js';
+import * as torbox from './helpers/pipeline-oracle/debrid-bodies/torbox-http.js';
 import * as runtime from '../src/runtime.js';
 import { applyDebrid } from './helpers/pipeline-oracle/index.js';
 import debrid from '../src/debrid/index.js';
