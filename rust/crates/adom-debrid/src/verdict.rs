@@ -1,34 +1,11 @@
-//! Veredito de cache POR SERVIÇO — a costura entre a trait `DebridCheck` do
-//! `adom-search` e os adaptadores deste crate.
+//! Veredito de cache POR SERVIÇO — costura entre `DebridCheck` e os adaptadores.
+//! Réguas ficam no `adom-core::debrid_cache_verdict`; a chave chega do caller.
 //!
-//! Réguas NADA aqui: resposta e erro já classificado viram
-//! `{cached, known, unusable?}` pelo `adom-core::debrid_cache_verdict`. A
-//! chave do serviço chega do caller (config do usuário), nunca hardcoded.
-//!
-//! Real-Debrid: a consulta é o LEDGER (`rdc:v2`, lido do `cache.db` do Node
-//! por um `Store` read-only, via `peek_state` do núcleo) — hit cacheia, miss
-//! adia, blocked NÃO condena (falso negativo é pior). Kill-switches:
-//!
-//! - `DEBRID_RD_LEDGER=off`: todo hash vira unknown (`known:false`), e o
-//!   veredito sai `Unknown` de verdade — nunca "nada em cache";
-//! - `DEBRID_RD_ORACLE`: o oráculo (StremThru/Torrentio) AINDA não está
-//!   portado; a leitura do switch acontece e a ausência de sonda é honesta —
-//!   hash sem entrada no ledger sai `Unknown`, nunca `Missing`;
-//! - `DEBRID_RD_GATE`: o gate AIMD serializa ESCRITA na conta do RD
-//!   (enqueue/remove); a checagem é leitura (só escreve o refresh de hit no
-//!   ledger local, que é barato e não toca na conta) — o switch é respeitado
-//!   por construção: não há escrita na conta para serializar.
-//!
-//! AllDebrid: a checagem é o `/magnet/upload` real (não abortável). A limpeza
-//! segura mora em `alldebrid_cleanup`: `DEBRID_AL_CLEANUP` (default OFF),
-//! hold/`adprot`, `knownBefore` e a fila com backoff. Só nasce plano com a
-//! flag **e** `holds_complete` e inventário. O hold volátil do autofetch mora
-//! no KV do gateway, e o seam in-process entrega os fatos por
-//! [`check_service_report_with`] (fatos do gateway, ligados por
-//! `DEBRID_AL_HOLDS`, default OFF). Sem os fatos — ou com cobertura
-//! incompleta — o `holds_complete` fica falso e a nativa é READ-ONLY: nenhum
-//! hash sai. O HTTP público `/debrid/check` responde a AllDebrid como os
-//! demais serviços (incondicional desde a R3).
+//! - Real-Debrid: consulta o LEDGER (`rdc:v2`, read-only via `peek_state`).
+//!   `DEBRID_RD_LEDGER=off` -> `Unknown`; `DEBRID_RD_ORACLE` sem sonda -> `Unknown`;
+//!   `DEBRID_RD_GATE` serializa escrita (checagem é leitura).
+//! - AllDebrid: `/magnet/upload` real. Limpeza segura (`DEBRID_AL_CLEANUP=on`)
+//!   exige `holds_complete` + inventário; fatos chegam via `check_service_report_with`.
 
 use std::time::Duration;
 
@@ -129,6 +106,21 @@ pub async fn check_service(
     )
 }
 
+/// Como [`check_service`], mas em modo silencioso (`quiet`): não grava `fsz`/`tsz`.
+pub async fn check_service_quiet(
+    service: &str,
+    api_key: &str,
+    hashes: &[String],
+    timeout: Option<Duration>,
+    store: Option<&Store>,
+) -> Result<CheckOutcome, String> {
+    Ok(
+        check_service_inner(service, api_key, hashes, &[], timeout, store, None, true)
+            .await?
+            .outcome,
+    )
+}
+
 /// Igual a [`check_service`], mas informa se a checagem chegou a falar com o
 /// serviço (`attempted`). O `adom-search` usa isso para decidir o fallback
 /// Node da AllDebrid: sem upload enviado, é seguro perguntar de novo; depois
@@ -183,6 +175,20 @@ pub async fn check_service_report_files(
     store: Option<&Store>,
     facts: Option<&HoldsFacts>,
 ) -> Result<ServiceCheck, String> {
+    check_service_inner(service, api_key, hashes, file_hashes, timeout, store, facts, false).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn check_service_inner(
+    service: &str,
+    api_key: &str,
+    hashes: &[String],
+    file_hashes: &[String],
+    timeout: Option<Duration>,
+    store: Option<&Store>,
+    facts: Option<&HoldsFacts>,
+    quiet: bool,
+) -> Result<ServiceCheck, String> {
     if !is_known_service(service) {
         return Err(UNKNOWN_SERVICE.to_string());
     }
@@ -201,21 +207,23 @@ pub async fn check_service_report_files(
             .await
         {
             Ok(report) => {
-                // Lista de arquivos dos pedidos em cache, em fundo (`fsz`).
-                crate::premiumize_files::spawn_reads(
-                    client,
-                    api_key,
-                    &report.cached,
-                    file_hashes,
-                    timeout,
-                );
-                // Total do torrent (`tsz`), antes do veredito: só grava, nunca espera.
-                let totals = report
-                    .totals
-                    .iter()
-                    .map(|(hash, bytes)| (hash.clone(), *bytes as f64))
-                    .collect();
-                crate::file_sizes::spawn_record(Vec::new(), totals);
+                if !quiet {
+                    // Lista de arquivos dos pedidos em cache, em fundo (`fsz`).
+                    crate::premiumize_files::spawn_reads(
+                        client,
+                        api_key,
+                        &report.cached,
+                        file_hashes,
+                        timeout,
+                    );
+                    // Total do torrent (`tsz`), antes do veredito: só grava, nunca espera.
+                    let totals = report
+                        .totals
+                        .iter()
+                        .map(|(hash, bytes)| (hash.clone(), *bytes as f64))
+                        .collect();
+                    crate::file_sizes::spawn_record(Vec::new(), totals);
+                }
                 (record(report.cached, report.complete), true)
             }
             Err(err) => (err_verdict(&err), true),
@@ -225,11 +233,13 @@ pub async fn check_service_report_files(
             .await
         {
             Ok(report) => {
-                // Lista de vídeos (`fsz`) que o TorBox leu na checagem.
-                crate::file_sizes::spawn_record(
-                    crate::file_sizes::torbox_files(&report.files),
-                    Vec::new(),
-                );
+                if !quiet {
+                    // Lista de vídeos (`fsz`) que o TorBox leu na checagem.
+                    crate::file_sizes::spawn_record(
+                        crate::file_sizes::torbox_files(&report.files),
+                        Vec::new(),
+                    );
+                }
                 (record(report.cached, report.complete), true)
             }
             Err(err) => (err_verdict(&err), true),

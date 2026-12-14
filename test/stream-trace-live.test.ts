@@ -26,7 +26,6 @@ import { createStreamsBridge } from './helpers/streams-bridge.js';
 import debridCheck from './helpers/pipeline-oracle/debrid-check.js';
 
 const HASH = 'd'.repeat(40);
-const PM_HOST = 'https://www.premiumize.me';
 
 let server: any;
 const saved: Record<string, unknown> = {};
@@ -56,13 +55,20 @@ test('liveCapability: allowlist fechada, denylist estrutural, knob e conta', () 
   assert.equal(liveCapability('outroservico', 'k', true).reason, 'no-cachecheck');
 });
 
-test('liveCheck torbox: GET cru no host certo, veredito hit, hash não vaza', async () => {
+test('liveCheck torbox: POST na 8710 com quiet=true, veredito hit, hash não vaza', async () => {
   const item = { id: 'd1', name: 'Filme 2024', hash: HASH };
+  const prevToken = config.jackett.testToken;
+  config.jackett.testToken = 'tok-live';
+  try {
   await withMockFetch([
     {
-      // TorBox checkcached devolve envelope com data = lista de {hash}.
-      match: 'torrents/checkcached',
-      handler: async () => fakeResponse({ status: 'success', data: [{ hash: HASH }] }),
+      match: '/debrid/check',
+      handler: async (_url: unknown, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        assert.equal(body.service, 'torbox');
+        assert.equal(body.quiet, true);
+        return fakeResponse({ cached: [HASH], known: true, unusable: null });
+      },
     },
   ], async (mockFetch) => {
     const out = await liveCheck('torbox', 'k', [item], { timeoutMs: 1500, maxHashes: 100 });
@@ -70,21 +76,31 @@ test('liveCheck torbox: GET cru no host certo, veredito hit, hash não vaza', as
     assert.equal(out.results[0].verdict, 'hit');
     assert.doesNotMatch(JSON.stringify(out), /[a-f0-9]{40}/, 'hash some do payload');
     assert.equal(mockFetch.calls.length, 1);
-    assert.match(String(mockFetch.calls[0].url), /torrents\/checkcached/);
+    assert.match(String(mockFetch.calls[0].url), /\/debrid\/check$/);
   });
+  } finally { config.jackett.testToken = prevToken; }
 });
 
-test('liveCheck premiumize: GET cru no host certo, veredito miss', async () => {
+test('liveCheck premiumize: POST na 8710 com quiet=true, veredito miss', async () => {
   const item = { id: 'd1', name: 'Filme', hash: HASH };
+  const prevToken = config.jackett.testToken;
+  config.jackett.testToken = 'tok-live';
+  try {
   await withMockFetch([
     {
-      match: `${PM_HOST}/cache/check`,
-      handler: async () => fakeResponse({ status: 'success', data: { response: [false] } }),
+      match: '/debrid/check',
+      handler: async (_url: unknown, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        assert.equal(body.service, 'premiumize');
+        assert.equal(body.quiet, true);
+        return fakeResponse({ cached: [], known: true, unusable: null });
+      },
     },
   ], async () => {
     const out = await liveCheck('premiumize', 'k', [item], { timeoutMs: 1500, maxHashes: 100 });
     assert.equal(out.results[0].verdict, 'miss');
   });
+  } finally { config.jackett.testToken = prevToken; }
 });
 
 test('liveCheck alldebrid/debridlink/realdebrid: recusados SEM rede', async () => {
@@ -103,7 +119,7 @@ test('liveCheck alldebrid/debridlink/realdebrid: recusados SEM rede', async () =
 test('liveCheck: erro local vira skipped, nunca unusable', async () => {
   await withMockFetch([
     {
-      match: 'torrents/checkcached',
+      match: '/debrid/check',
       handler: async () => { throw new Error('API fora do ar'); },
     },
   ], async () => {
@@ -130,7 +146,7 @@ test('rota mode=live: sonda de capacidade + execução só no segmento torbox', 
     }],
     onOther: (url) => {
       debridCalls.push(url);
-      return fakeResponse({ status: 'success', data: [{ hash: HASH }] });
+      return fakeResponse({ cached: [HASH], known: true, unusable: null });
     },
   });
   try {
@@ -168,7 +184,7 @@ test('rota mode=live: sonda de capacidade + execução só no segmento torbox', 
     assert.equal(liveRes.json.live.allowed, true, `reason: ${liveRes.json.live.reason}`);
     assert.equal(liveRes.json.origin, 'recompute', 'o gateway mandou o recompute (found sem trace) também');
     assert.equal(debridCalls.length, 1);
-    assert.match(debridCalls[0], /torrents\/checkcached/);
+    assert.match(debridCalls[0], /\/debrid\/check$/);
   } finally {
     config.search.streamTraceLive = [];
     bridge.restore();
@@ -193,7 +209,7 @@ test('rota mode=live: name sanitizado/truncado com a MESMA defesa do trace', asy
       }],
       searchMeta: { names: ['Filme'], year: 2020 },
     }],
-    onOther: () => fakeResponse({ status: 'success', data: [] }),
+    onOther: () => fakeResponse({ cached: [], known: true, unusable: null }),
   });
   try {
     const res = await server.request('GET', `/${segment}/stream-trace.json?type=movie&id=tt444&mode=live`, {

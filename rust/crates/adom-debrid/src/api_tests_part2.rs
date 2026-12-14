@@ -248,3 +248,54 @@ async fn alldebrid_adrm_nao_sobe_hash_bloqueado_pela_rota() {
     );
     assert!(query.contains(&free), "o hash livre precisa ir: {query}");
 }
+
+#[tokio::test]
+async fn check_quiet_nao_grava_fsz_nem_tsz_e_recusa_ad_rd() {
+    let hash = "d".repeat(40);
+    let h_clone = hash.clone();
+    let app = Router::new().fallback(any(move |_req: Request<Body>| {
+        let h = h_clone.clone();
+        async move {
+            (
+                StatusCode::OK,
+                format!(
+                    r#"{{"success":true,"data":[{{"hash":"{h}","files":[{{"name":"Movie.mkv","size":1048576}}]}}]}}"#
+                ),
+            )
+        }
+    }));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let dir = tempfile::tempdir().unwrap();
+    let cache_path = dir.path().join("cache.db");
+    let cache_str = cache_path.to_string_lossy().to_string();
+    let _env = EnvVars::set(&[
+        ("TORBOX_API_BASE", &base),
+        ("CACHE_DB_PATH", cache_str.as_str()),
+    ]);
+
+    let body = format!(
+        r#"{{"service":"torbox","apiKey":"{KEY}","hashes":["{hash}"],"timeoutMs":2000,"quiet":true}}"#
+    );
+    let (status, raw) = call("segredo", Some("segredo"), "/debrid/check", &body).await;
+    assert_eq!(status, StatusCode::OK, "{raw}");
+    let json: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(json["cached"][0].as_str(), Some(hash.as_str()));
+
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    if cache_path.exists() {
+        let store = crate::store::Store::open_cache_db(&cache_path).unwrap();
+        assert!(store.get(&format!("fsz:{hash}"), 0).unwrap().is_none(), "quiet não pode gravar fsz");
+        assert!(store.get(&format!("tsz:{hash}"), 0).unwrap().is_none(), "quiet não pode gravar tsz");
+    }
+
+    for svc in ["alldebrid", "realdebrid"] {
+        let bad = format!(
+            r#"{{"service":"{svc}","apiKey":"{KEY}","hashes":["{hash}"],"quiet":true}}"#
+        );
+        let (st, _) = call("segredo", Some("segredo"), "/debrid/check", &bad).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{svc} com quiet deve retornar 400");
+    }
+}

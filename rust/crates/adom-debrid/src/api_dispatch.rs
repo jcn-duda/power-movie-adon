@@ -86,6 +86,9 @@ struct RequestBody {
     drop_ready: Option<bool>,
     #[serde(default, rename = "dropUncached")]
     drop_uncached: Option<bool>,
+    /// Modo silencioso (live-check): só leitura, sem gravar `fsz`/`tsz`.
+    #[serde(default)]
+    quiet: bool,
 }
 
 pub(super) async fn check(State(state): State<Arc<AppState>>, raw: Bytes) -> Response {
@@ -102,6 +105,12 @@ pub(super) async fn check(State(state): State<Arc<AppState>>, raw: Bytes) -> Res
     if let Some(response) = reject_unknown(&state, &body.service) {
         return response;
     }
+    if body.quiet && !matches!(body.service.as_str(), "premiumize" | "torbox") {
+        return json_status(
+            StatusCode::BAD_REQUEST,
+            json!({ "error": "quiet_not_supported" }),
+        );
+    }
     // AllDebrid: upload real suja a conta, então a nativa responde aqui
     // (incondicional desde a R3) e a limpeza exige `DEBRID_AL_CLEANUP=on` +
     // os fatos no corpo (senão é read-only).
@@ -109,15 +118,26 @@ pub(super) async fn check(State(state): State<Arc<AppState>>, raw: Bytes) -> Res
         return check_alldebrid(&state, &body).await;
     }
     // PM / TorBox / RD / Debrid-Link: réguas do núcleo + ledger do RD.
-    let outcome = match crate::verdict::check_service(
-        &body.service,
-        &body.api_key,
-        &body.hashes,
-        body.timeout_ms.map(Duration::from_millis),
-        state.store.as_ref(),
-    )
-    .await
-    {
+    let result = if body.quiet {
+        crate::verdict::check_service_quiet(
+            &body.service,
+            &body.api_key,
+            &body.hashes,
+            body.timeout_ms.map(Duration::from_millis),
+            state.store.as_ref(),
+        )
+        .await
+    } else {
+        crate::verdict::check_service(
+            &body.service,
+            &body.api_key,
+            &body.hashes,
+            body.timeout_ms.map(Duration::from_millis),
+            state.store.as_ref(),
+        )
+        .await
+    };
+    let outcome = match result {
         Ok(outcome) => outcome,
         Err(_) => return not_ported(&state, &body.service),
     };

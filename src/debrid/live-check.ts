@@ -15,7 +15,7 @@
 // `debrid.checkCached()` (a camada orquestrada grava davail, magnetdb,
 // métricas debrid.check.* e notify). Este módulo NÃO importa cache-check nem
 // rd-ledger: nada aqui escreve em lugar nenhum.
-import * as registry from './registry.js';
+import { post, remoteOptions } from './rust-remote.js';
 
 type LiveVerdict = 'hit' | 'miss' | 'skipped';
 
@@ -80,38 +80,39 @@ export async function liveCheck(
   if (!ALLOWED_RAW.has(serviceId)) {
     return { allowed: false, reason: 'no-cachecheck', service: serviceId, results: [] };
   }
-  const adapter = registry.BY_ID.get(serviceId);
-  if (!adapter || typeof adapter.checkCached !== 'function') {
-    return { allowed: false, reason: 'no-cachecheck', service: serviceId, results: [] };
-  }
   const batch = items.slice(0, maxHashes);
   const hashes = batch.map((i) => i.hash);
   if (hashes.length === 0) {
     return { allowed: true, reason: 'ok', service: serviceId, results: [] };
   }
+  const skipped = () => ({
+    allowed: true,
+    reason: 'ok',
+    service: serviceId,
+    results: batch.map((item) => ({ id: item.id, name: item.name, verdict: 'skipped' as const })),
+  });
   try {
-    // Método CRU do adaptador: GET de lote instantâneo, sem camada orquestrada.
-    const raw = await adapter.checkCached(apiKey, hashes, { timeoutMs });
-    // Contrato do adapter: Set de hashes prontos, ARRAY (retorno do batched)
-    // ou {cached: Set, complete?}.
-    const rawCached = raw instanceof Set
-      ? raw
-      : Array.isArray(raw)
-        ? new Set(raw)
-        : (raw as { cached?: Set<string> }).cached;
-    const cached = new Set(
-      [...((rawCached as Set<string> | undefined) ?? new Set())].map((h) => String(h).toLowerCase()),
-    );
+    const remote = await post(remoteOptions({ timeoutMs }), '/debrid/check', {
+      service: serviceId,
+      apiKey,
+      hashes,
+      timeoutMs,
+      quiet: true,
+    });
+    if (!remote.ok || !remote.json || typeof remote.json !== 'object') return skipped();
+    const body = remote.json as { cached?: unknown; known?: unknown; unusable?: unknown };
+    if (body.unusable || body.known === false) return skipped();
+    const list = Array.isArray(body.cached) ? body.cached : [];
+    const cached = new Set(list.map((h) => String(h).toLowerCase()));
     const results = batch.map((item) => ({
       id: item.id,
       name: item.name,
       verdict: cached.has(String(item.hash).toLowerCase()) ? ('hit' as const) : ('miss' as const),
     }));
     return { allowed: true, reason: 'ok', service: serviceId, results };
-  } catch (err) {
+  } catch {
     // Rate/quota/timeout são locais: o live não pode insinuar estado de conta
     // que leitura avulsa não provou — vira `skipped`, nunca `unusable`.
-    const results = batch.map((item) => ({ id: item.id, name: item.name, verdict: 'skipped' as const }));
-    return { allowed: true, reason: 'ok', service: serviceId, results };
+    return skipped();
   }
 }
