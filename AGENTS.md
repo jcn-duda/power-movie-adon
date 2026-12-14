@@ -921,6 +921,16 @@ Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
   "(aka …)" entre o nome curto e o ano não condena (`short_name_tail`).
   Divergência proposital do TS do `esm` desde 2026-11-16; os goldens não têm
   esses casos (`tests/release_title_article_aka.rs` os prende).
+- Filme BR com os dois títulos que teve no Brasil ("A Hora do Lobisomem /
+  Bala de Prata (1985) [DUBLADO]", HDR/Apache): o segundo nome não é da obra
+  (a trava de apelidos do TMDB o recusa) e a precisão o lia como estranho.
+  Reprovado o original, o `matches_br_title` julga a variante sem o trecho
+  entre a barra e o `(`/`[` (`adom-core::br_title_alt`): só filme, uma barra,
+  segundo nome sem dígito e sem palavra do primeiro (pack "Matrix / Matrix
+  Reloaded" fica), ano no título. Só acrescenta aceite. Medido em 2026-12-14
+  no acervo: 14 de 1.582 recusados viraram aceite (13 certos, 1 duvidoso) e
+  nenhum aceite caiu. Divergência proposital do `esm`
+  (`tests/br_title_alt_name.rs`).
 - Sigla com ponto ("G.O.R.A.", "S.W.A.T.") vira uma palavra (`collapseAcronyms`)
   no `normalizeTitle` e na consulta dos **globais** (`shapeSearchQuery`); os BR
   ficam com os pontos (BLUDV: "S.W.A.T." 127, "SWAT" 0).

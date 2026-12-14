@@ -23,6 +23,10 @@ use crate::matching_vocabulary::title_tokens;
 use crate::release_name_matching::matches_name_coverage;
 use crate::release_title_rules::matches_title_structure_with;
 
+#[path = "br_title_alt.rs"]
+mod br_title_alt;
+use br_title_alt::alt_title_variant;
+
 /// Piso de precisão para filme com `cut_tail=true` (default).
 /// No TS: `config.search.titlePrecisionTailCut !== false ? 0.70 : 0.65`.
 const TITLE_PRECISION_MIN_CUT: f64 = 0.70;
@@ -107,8 +111,44 @@ impl<'a> BrTitleName<'a> {
 
 /// `matches_br_title` com o nome preparado e os tokens do título (`own` =
 /// `title_tokens(title)`) já calculados; `universe_tokens` como no original.
+///
+/// Reprovado o título como veio, tenta uma vez a forma sem o segundo nome BR
+/// ("Nome / Outro nome (ano)", `br_title_alt`): só acrescenta aceite.
 #[allow(clippy::too_many_arguments)]
 pub fn matches_br_title_prepared(
+    title: &str,
+    name: &BrTitleName<'_>,
+    year: &str,
+    is_series: bool,
+    all_names: Option<&[String]>,
+    own: &[String],
+    universe_tokens: Option<&[String]>,
+    cut_tail: bool,
+) -> bool {
+    let judge = |title: &str, own: &[String]| {
+        matches_br_title_gates(
+            title,
+            name,
+            year,
+            is_series,
+            all_names,
+            own,
+            universe_tokens,
+            cut_tail,
+        )
+    };
+    if judge(title, own) {
+        return true;
+    }
+    match alt_title_variant(title, is_series) {
+        Some(variant) => judge(&variant, &title_tokens(&variant)),
+        None => false,
+    }
+}
+
+/// Os três portões sobre UM título (o original ou a variante sem o 2º nome).
+#[allow(clippy::too_many_arguments)]
+fn matches_br_title_gates(
     title: &str,
     name: &BrTitleName<'_>,
     year: &str,
