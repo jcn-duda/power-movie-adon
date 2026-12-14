@@ -41,6 +41,8 @@ mod tests_part3;
 // Quarta metade: melhorias medidas em 2026-11-15 (fresh-first dos portões,
 // terminal de expirado, reparos de boot e revisita de no-torrent) — catraca.
 #[cfg(test)]
+mod gate_ops_tests;
+#[cfg(test)]
 mod tests_repairs;
 
 // Re-exports para conveniência do consumidor.

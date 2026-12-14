@@ -160,6 +160,12 @@ async fn main() {
     reparo(truncadas, "mico", "série(s) parcial(is) retomada(s)");
     let portoes = store.repair_gate_expired_once();
     reparo(portoes, "bludv", "portão(ões) expirado(s) viraram terminal");
+    let orfaos = store.repair_orphan_gate_pending();
+    reparo(
+        orfaos,
+        "bludv",
+        "pendência(s) de portão sem href voltaram à fila",
+    );
     let legado = store.repair_stuck_legacy_once();
     reparo(legado, "legado", "linha(s) presas de volta à fila");
 

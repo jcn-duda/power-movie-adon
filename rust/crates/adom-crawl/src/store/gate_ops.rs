@@ -22,19 +22,41 @@ impl CrawlStore {
         rec: &GatePendingRecord,
     ) -> Result<(), StoreError> {
         let now = now_ms();
-        self.conn().execute(
+        // Uma queda entre as duas escritas deixaria a URL sem o portão.
+        let tx = self.conn().unchecked_transaction()?;
+        let changed = tx.execute(
             "UPDATE crawl_url SET status='gate-pending', imdb=COALESCE(?3,imdb), \
              releases=0, error='', next_at=0, checked_at=?2 \
              WHERE site=?1 AND url_key=?4",
             params![site, now, rec.imdb, url_key],
         )?;
-        self.conn().execute(
+        if changed == 0 {
+            return Err(rusqlite::Error::QueryReturnedNoRows.into());
+        }
+        tx.execute(
             "INSERT OR REPLACE INTO crawl_gate \
              (site, url_key, gate, title, year, imdb, kind, added_at) \
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![site, url_key, rec.gate, rec.title, rec.year, rec.imdb, rec.kind, now,],
         )?;
+        tx.commit()?;
         Ok(())
+    }
+
+    /// Recupera somente URLs `gate-pending` sem registro em `crawl_gate`.
+    /// A coleta normal poderá obter o link novamente. Não usa idade como critério.
+    pub fn repair_orphan_gate_pending(&self) -> Result<u32, StoreError> {
+        let tx = self.conn().unchecked_transaction()?;
+        let changed = tx.execute(
+            "UPDATE crawl_url SET status='pending', next_at=0 \
+             WHERE status='gate-pending' AND NOT EXISTS ( \
+               SELECT 1 FROM crawl_gate g \
+               WHERE g.site=crawl_url.site AND g.url_key=crawl_url.url_key \
+             )",
+            [],
+        )?;
+        tx.commit()?;
+        Ok(changed as u32)
     }
 
     /// Toma posts pendentes de portão (o MAIS NOVO primeiro, pelo `added_at`
