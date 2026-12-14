@@ -26,8 +26,8 @@ import type {
   UpsertReport,
 } from '../../../../src/providers/crawl-types.js';
 import type { CrawlEngine } from './crawl-store.js';
-import { applyResult, decideUpsert, emptyCounters, parseStatus } from '../../../../src/utils/crawl-store-rules.js';
-import { crawlUrlKey } from '../../../../src/utils/crawl-url-key.js';
+import { applyResult, decideUpsert, emptyCounters, parseStatus } from './crawl-store-rules.js';
+import { crawlUrlKey } from './crawl-url-key.js';
 
 /** Teto de URLs na engine de memória (entradas de ~200 B: ~20 MB no pior caso). */
 const MEMORY_MAX_URLS = 100_000;

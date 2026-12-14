@@ -95,7 +95,7 @@ test('crawlSummary é tolerante: payload ausente não inventa estado', () => {
   assert.deepEqual(empty.sitesConfigured, []);
   assert.equal(empty.engine, null);
   assert.equal(empty.nextDiscoveryAt, null, 'campo ausente é null, não 0 afirmativo');
-  assert.equal(empty.pagesThisHour, 0);
+  assert.equal(empty.pagesThisHour, null);
   assert.equal(empty.runOpen, false);
   assert.deepEqual(empty.cursors, { movie: null, tv_show: null }, 'payload ausente não inventa cursor');
 

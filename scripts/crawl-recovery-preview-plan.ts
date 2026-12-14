@@ -1,4 +1,4 @@
-import { crawlUrlKey } from '../src/utils/crawl-url-key.js';
+import { crawlUrlKey } from '../test/helpers/pipeline-oracle/crawl/crawl-url-key.js';
 import type { CrawlUrlRow } from '../src/providers/crawl-types.js';
 
 export type EvidenceSource = 'previous-check' | 'current-check' | 'operator';

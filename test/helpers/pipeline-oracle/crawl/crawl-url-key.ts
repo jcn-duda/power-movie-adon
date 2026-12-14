@@ -30,7 +30,7 @@
 // (`adom-crawl` `listing/cursor.rs`) e nunca entra na `crawl_url`. Se um site
 // passar a precisar de identidade por query, o caminho é acrescentar aqui (e
 // revisar a migração), não o motor.
-import type { CrawlUrlRow, CrawlUrlStatus } from '../providers/crawl-types.js';
+import type { CrawlUrlRow, CrawlUrlStatus } from '../../../../src/providers/crawl-types.js';
 
 /** Corta query e fragmento — o que não é identidade de página. */
 function stripQuery(url: string): string {

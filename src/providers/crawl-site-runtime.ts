@@ -6,7 +6,6 @@
 // ciclo e a janela de ociosidade — e que o `crawler.status()` monta no card.
 import { CrawlPausePolicy, type AutoPauseReason } from './crawl-pauses.js';
 import { freshCycle, type CycleCounters } from './crawl-cycle.js';
-import { createCostMeter, createHourCounter, type CostMeter, type HourCounter } from './crawl-rate.js';
 
 /** Pausa automática de um site (o motivo viaja para o painel). */
 export interface SiteAutoPause {
@@ -33,10 +32,6 @@ export interface SiteRuntime {
   lastActiveAt: number;
   /** Política de pausa automática (streak/canário) DO SITE. */
   policy: CrawlPausePolicy;
-  /** Teto horário do site (custo real em requisições, hora civil). */
-  hourPages: HourCounter;
-  /** Custo médio observado do site (ETA honesto em requisições). */
-  cost: CostMeter;
   /** Contadores da rodada corrente. */
   cycle: CycleCounters;
   /**
@@ -61,8 +56,6 @@ export function createSiteRuntime(id: string): SiteRuntime {
     nextDiscoverAt: 0,
     lastActiveAt: 0,
     policy: new CrawlPausePolicy(),
-    hourPages: createHourCounter(),
-    cost: createCostMeter(),
     cycle: freshCycle(),
     attempts: 0,
     trafficBlocks: 0,

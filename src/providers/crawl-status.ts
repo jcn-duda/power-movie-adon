@@ -71,7 +71,7 @@ export interface SiteStatus {
   cursor: string | null;
   cursors: { movie: string; tv_show: string };
   nextDiscoveryAt: number;
-  pagesThisHour: number;
+  pagesThisHour: number | null;
   maxPerHour: number;
   delayMs: number;
   /** Fração de ociosidade medida que o ETA usou (`null` = sem amostra). */
@@ -264,7 +264,7 @@ export function buildSiteStatus(
     cursor: cursors.movie || null,
     cursors: { ...cursors },
     nextDiscoveryAt: view ? view.nextDiscoveryAt : (state.activeSiteId === siteId ? state.nextDiscoveryAt : 0),
-    pagesThisHour: view ? view.pagesThisHour : (state.activeSiteId === siteId ? state.pagesThisHour : 0),
+    pagesThisHour: view ? view.pagesThisHour : (state.activeSiteId === siteId ? state.pagesThisHour : null),
     maxPerHour: siteConfig.maxPerHour,
     delayMs: siteConfig.delayMs,
     site: view?.site ?? { id: siteId, label: siteId, known: false, adapter: true, note: null },
@@ -306,7 +306,7 @@ export function buildCrawlerStatus(
     autoPause: activeView?.autoPause ?? null,
     cursors: activeView?.cursors ?? { movie: '', tv_show: '' },
     nextDiscoveryAt: activeView?.nextDiscoveryAt ?? 0,
-    pagesThisHour: activeView?.pagesThisHour ?? 0,
+    pagesThisHour: activeView?.pagesThisHour ?? null,
     openRunId: activeView?.openRunId ?? null,
     errorStreak: activeView?.errorStreak ?? 0,
     canaryStreak: activeView?.canaryStreak ?? 0,
@@ -337,10 +337,10 @@ export function buildCrawlerStatus(
     cursor: activeView?.cursors.movie || null,
     cursors: { ...(activeView?.cursors ?? { movie: '', tv_show: '' }) },
     nextDiscoveryAt: activeView?.nextDiscoveryAt ?? 0,
-    pagesThisHour: activeView?.pagesThisHour ?? 0,
+    pagesThisHour: activeView?.pagesThisHour ?? null,
     // Fase 8: o teto do PROCESSO é a soma dos sites. Site com teto próprio não
     // multiplica o orçamento de educação com o servidor inteiro.
-    pagesThisHourTotal: input.pagesThisHourTotal ?? activeView?.pagesThisHour ?? 0,
+    pagesThisHourTotal: input.pagesThisHourTotal ?? activeView?.pagesThisHour ?? null,
     maxPerHourTotal: input.maxPerHourTotal ?? live.maxPerHour,
     maxPerHour: active?.maxPerHour ?? live.maxPerHour,
     delayMs: active?.delayMs ?? live.delayMs,

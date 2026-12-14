@@ -94,7 +94,7 @@ export function siteWhyIdle(
   // 4) Teto horário: freio GLOBAL do motor — o card não carrega balde por
   //    site, então o sinal honesto é o balde do summary cheio enquanto este
   //    site é o ativo (fora da vez, ele não é quem consome o balde).
-  if (card.active && summary.maxPerHour > 0 && summary.pagesThisHour >= summary.maxPerHour) push('teto-horario');
+  if (card.active && summary.maxPerHour > 0 && summary.pagesThisHour != null && summary.pagesThisHour >= summary.maxPerHour) push('teto-horario');
   // 5) skipReason do motor (quando o payload o trouxer): traduz com o MESMO
   //    vocabulário; motivo já listado não repete.
   if (card.probe.skip) push(card.probe.skip);

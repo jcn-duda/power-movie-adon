@@ -23,8 +23,8 @@ import type {
 } from '../../../../src/providers/crawl-types.js';
 import {
   URL_COLUMNS, applyResult, decideUpsert, emptyCounters, parseStatus, parseUrlRow, renderUrl,
-} from '../../../../src/utils/crawl-store-rules.js';
-import { crawlUrlKey } from '../../../../src/utils/crawl-url-key.js';
+} from './crawl-store-rules.js';
+import { crawlUrlKey } from './crawl-url-key.js';
 import { memoryCrawlEngine } from './crawl-store-memory.js';
 import { openCrawlDatabase } from './crawl-store-migrate.js';
 
@@ -33,7 +33,7 @@ export type {
   CrawlUrlStatus, ClearSiteReport, DiscoveredEntry, MarkOpts, MarkResultInput, SeriesWorkProgress,
   SiteCounters, UpsertReport,
 } from '../../../../src/providers/crawl-types.js';
-export { errorBackoffMs, CRAWL_GIVE_UP_MS, parseProgress, renderProgress, progressAdvanced, withDryFlag } from '../../../../src/utils/crawl-store-rules.js';
+export { errorBackoffMs, CRAWL_GIVE_UP_MS, parseProgress, renderProgress, progressAdvanced, withDryFlag } from './crawl-store-rules.js';
 
 /** Contrato das duas engines (SQL e memória); status terminais do requeue (`RequeueStatus`). */
 export type RequeueStatus = 'error' | 'no-work';

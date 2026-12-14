@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { parseUrlRow } from '../src/utils/crawl-store-rules.js';
+import { parseUrlRow } from '../test/helpers/pipeline-oracle/crawl/crawl-store-rules.js';
 import type { CrawlUrlRow } from '../src/providers/crawl-types.js';
 import { parseRecoveryManifest, planRecovery } from './crawl-recovery-preview-plan.js';
 

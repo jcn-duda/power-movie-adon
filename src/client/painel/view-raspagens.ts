@@ -141,7 +141,7 @@ export function ViewRaspagens({ crawl }: ViewRaspagensProps) {
            * responde, o número do runtime local (morto desde o corte do
            * loop TS) sai de cena. 0 legítimo do sidecar vale como 0. */}
           <${StatNumber}
-            value=${extras.pagesThisHour != null ? extras.pagesThisHour : summary.pagesThisHour}
+            value=${extras.pagesThisHour != null ? extras.pagesThisHour : (summary.pagesThisHour != null ? summary.pagesThisHour : '—')}
             target=${summary.maxPerHour || undefined}
             label=${extras.pagesThisHour != null ? 'req / h (sidecar)' : 'req / h'}
           />

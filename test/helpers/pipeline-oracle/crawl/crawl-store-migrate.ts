@@ -24,8 +24,8 @@
 // não é tocado (uma leitura de `PRAGMA` + `sqlite_master`).
 import { assertSafeTestDb } from '../../db-guard.js';
 import * as log from '../../../../src/utils/logger.js';
-import { crawlUrlKey, mergeCrawlUrlRows } from '../../../../src/utils/crawl-url-key.js';
-import { parseUrlRow, renderUrl } from '../../../../src/utils/crawl-store-rules.js';
+import { crawlUrlKey, mergeCrawlUrlRows } from './crawl-url-key.js';
+import { parseUrlRow, renderUrl } from './crawl-store-rules.js';
 import type { CrawlUrlRow } from '../../../../src/providers/crawl-types.js';
 
 /** Superfície mínima do `node:sqlite` usada aqui (o store passa o db real). */

@@ -34,7 +34,7 @@ export interface CrawlSummary {
   /** Próxima descoberta agendada (epoch ms); 0 = devida; `null` = campo
    * ausente no payload (backend antigo). Fase 6. */
   nextDiscoveryAt: number | null;
-  pagesThisHour: number;
+  pagesThisHour: number | null;
   maxPerHour: number;
   delayMs: number;
   idleWindowMs: number;
@@ -197,7 +197,7 @@ export function crawlSummary(crawl: Record<string, any> | null | undefined): Cra
     cursor: strOrNull(c.cursor),
     cursors: normalizeCursors(c.cursors, c.cursor),
     nextDiscoveryAt: numOrNull(c.nextDiscoveryAt),
-    pagesThisHour: num(c.pagesThisHour),
+    pagesThisHour: numOrNull(c.pagesThisHour),
     maxPerHour: num(c.maxPerHour),
     delayMs: num(c.delayMs),
     idleWindowMs: num(c.idleWindowMs),

@@ -20,7 +20,7 @@ export interface CrawlMotorState {
   cursors: { movie: string; tv_show: string };
   /** Próxima descoberta agendada (epoch ms); 0 = devida. Fase 6. */
   nextDiscoveryAt: number;
-  pagesThisHour: number;
+  pagesThisHour: number | null;
   openRunId: number | null;
   errorStreak: number;
   canaryStreak: number;
@@ -52,7 +52,7 @@ export interface CrawlSiteRuntimeView {
   autoPause: SiteAutoPauseInfo | null;
   cursors: { movie: string; tv_show: string };
   nextDiscoveryAt: number;
-  pagesThisHour: number;
+  pagesThisHour: number | null;
   openRunId: number | null;
   errorStreak: number;
   canaryStreak: number;
@@ -88,7 +88,7 @@ export interface CrawlerStatusInput {
   autoPause?: SiteAutoPauseInfo | null;
   cursors?: { movie: string; tv_show: string };
   nextDiscoveryAt?: number;
-  pagesThisHour?: number;
+  pagesThisHour?: number | null;
   openRunId?: number | null;
   errorStreak?: number;
   canaryStreak?: number;
@@ -118,7 +118,7 @@ export function legacyView(input: CrawlerStatusInput, live: CrawlerEffectiveConf
     autoPause: input.autoPause ?? null,
     cursors: input.cursors ?? { movie: '', tv_show: '' },
     nextDiscoveryAt: input.nextDiscoveryAt ?? 0,
-    pagesThisHour: input.pagesThisHour ?? 0,
+    pagesThisHour: input.pagesThisHour ?? null,
     openRunId: input.openRunId ?? null,
     errorStreak: input.errorStreak ?? 0,
     canaryStreak: input.canaryStreak ?? 0,
