@@ -239,23 +239,6 @@ mod tests {
         assert_eq!(DIRECT_CHALLENGE_MSG, "challenge");
     }
 
-    /// Contrato do assert pos-Flare: final_url fora da allowlist vira
-    /// `DirectError` (mesmo envelope do path direto), nao body aceito.
-    #[test]
-    fn final_url_fora_da_allowlist_vira_direct_error() {
-        let al = Allowlist::new(vec!["comandotorrents.to".into()], Vec::new(), Vec::new());
-        let err = al
-            .assert_allowed_url("https://stake.mba/go/x")
-            .map_err(|e| FlareError::DirectError(e.to_string()))
-            .expect_err("stake.mba fora da allowlist");
-        match err {
-            FlareError::DirectError(msg) => {
-                assert!(msg.contains("blocked_host:stake.mba"), "msg={msg}");
-            }
-            other => panic!("esperava DirectError, veio {other:?}"),
-        }
-    }
-
     fn no_headers() -> HashMap<String, String> {
         HashMap::new()
     }

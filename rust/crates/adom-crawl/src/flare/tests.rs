@@ -1,12 +1,17 @@
-//! Testes unitários do módulo flare (complementares aos testes inline de cada submódulo).
-//!
-//! Foco em funções puras que não dependem do módulo `net` do Agente 1.
-//! Testes de integração com escalonamento real requerem mock HTTP e serão
-//! adicionados quando o maestro integrar `fetch_text_direct`.
+//! Testes do módulo flare, incluindo o fluxo HTTP com servidor local.
 
 use super::challenge::is_cloudflare_challenge;
+use super::escalate::{fetch_text_crawl, CrawlFetchDeps};
 use super::session::{build_flare_headers, FlareSession, FlareSessions};
 use super::types::{FlareError, FlareSolution};
+use crate::net::allowlist::Allowlist;
+use axum::{
+    http::StatusCode,
+    routing::{get, post},
+    Json, Router,
+};
+use serde_json::json;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 // ── FlareError ──────────────────────────────────────────────────────────────
@@ -214,4 +219,66 @@ fn direct_challenge_msg_is_lowercase() {
     assert_eq!(DIRECT_CHALLENGE_MSG, "challenge");
     // Garante que é lowercase para matching case-sensitive no escalate
     assert!(!DIRECT_CHALLENGE_MSG.contains('C'));
+}
+
+// O mesmo servidor local simula o site e o solver. A URL final vem do
+// JSON do solver e nunca exige acesso externo.
+async fn resolver_local(final_url: &'static str) -> (Result<String, FlareError>, FlareSessions) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let app = Router::new()
+        .route(
+            "/",
+            get(|| async { (StatusCode::FORBIDDEN, [("cf-mitigated", "challenge")]) }),
+        )
+        .route(
+            "/v1",
+            post(move || async move {
+                Json(json!({"solution": {
+                    "status": 200, "url": final_url, "response": "<p>ok</p>",
+                    "cookies": [{"name": "sid", "value": "teste"}], "userAgent": "solver"
+                }}))
+            }),
+        );
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let deps = CrawlFetchDeps {
+        allowlist: Allowlist::new(vec!["127.0.0.1".into(), "site.test".into()], vec![], vec![]),
+        sessions: Arc::new(Mutex::new(FlareSessions::new(60_000))),
+        solver_url: base.clone(),
+        flare_timeout_ms: 5_000,
+        direct_timeout_ms: 5_000,
+        max_hops: 3,
+        user_agent: "teste".into(),
+        on_request: None,
+    };
+    let result = fetch_text_crawl(&base, &deps).await;
+    server.abort();
+    (
+        result,
+        Arc::into_inner(deps.sessions)
+            .unwrap()
+            .into_inner()
+            .unwrap(),
+    )
+}
+
+#[tokio::test]
+async fn final_url_fora_da_allowlist_recusa_corpo_e_cookies() {
+    let (result, sessions) = resolver_local("https://fora.test/go/x").await;
+    match result.unwrap_err() {
+        FlareError::DirectError(msg) => assert!(msg.contains("blocked_host:fora.test"), "{msg}"),
+        other => panic!("esperava DirectError, veio {other:?}"),
+    }
+    assert!(sessions.is_empty());
+}
+
+#[tokio::test]
+async fn final_url_permitida_aceita_corpo_e_sessao_nos_dois_hosts() {
+    let (result, sessions) = resolver_local("https://site.test/go/x").await;
+    assert_eq!(result.unwrap(), "<p>ok</p>");
+    for host in ["127.0.0.1", "site.test"] {
+        let session = sessions.get(host).unwrap();
+        assert_eq!(session.cookies, "sid=teste");
+        assert_eq!(session.user_agent, "solver");
+    }
 }
