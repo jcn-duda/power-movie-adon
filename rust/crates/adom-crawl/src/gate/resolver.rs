@@ -9,6 +9,30 @@ use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
 
+/// Idade conservadora do portão BLUDV (TTL observado de 26 a 31 dias).
+pub(crate) const GATE_TTL_MS: i64 = 31 * 24 * 60 * 60 * 1_000;
+pub(crate) const EXPIRED_RESPONSE: &str =
+    "resolver: http 502 bludv: portao de anuncio (link expirado)";
+pub(super) const PENDING: &str = "pendente no resolver (cadeia em curso ou fria)";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum GateFailure {
+    Pending,
+    Expired,
+    Retryable,
+}
+
+impl GateFailure {
+    /// Só o veredito completo do resolver autoriza encerrar uma pendência.
+    pub(super) fn classify(error: &str) -> Self {
+        match error.trim() {
+            PENDING => Self::Pending,
+            EXPIRED_RESPONSE => Self::Expired,
+            _ => Self::Retryable,
+        }
+    }
+}
+
 /// Futuro de UM pagamento: `Ok(magnet)` ou o motivo de tentar de novo.
 pub type GateFuture<'a> = Pin<Box<dyn Future<Output = Result<String, String>> + Send + 'a>>;
 
@@ -52,13 +76,17 @@ impl GateResolver for HttpGateResolver {
                 .map_err(|e| format!("resolver: {e}"))?;
             let status = resp.status();
             let body = resp.text().await.unwrap_or_default();
-            if status.as_u16() == 503 && body.contains("gate_pending") {
+            if status.as_u16() == 503 && body.trim() == "gate_pending" {
                 // Pendência reservada da rota: o magnet ainda não está pronto
                 // ("tentar de novo na próxima rodada", não é erro do site).
-                return Err("pendente no resolver (cadeia em curso ou fria)".to_string());
+                return Err(PENDING.to_string());
             }
             if !status.is_success() {
-                return Err(format!("resolver: http {} {body}", status.as_u16()));
+                return Err(format!(
+                    "resolver: http {} {}",
+                    status.as_u16(),
+                    body.trim()
+                ));
             }
             let magnet = body.trim();
             // Um 200 sem magnet (HTML de erro, vazio) não vira release.

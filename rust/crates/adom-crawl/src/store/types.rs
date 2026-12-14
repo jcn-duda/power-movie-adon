@@ -90,6 +90,8 @@ pub struct GatePendingRecord {
 /// fila + os metadados gravados na `crawl_gate` quando o post foi marcado.
 #[derive(Debug, Clone)]
 pub struct GateRow {
+    /// Vereditos de expiração consecutivos deste portão, independentes do recuo.
+    pub expiry_streak: u32,
     /// Linha do post na `crawl_url` (status `gate-pending`).
     pub row: UrlRow,
     /// Href do botão do portão (input do resolver local).

@@ -14,11 +14,11 @@ use crate::store::ops::CrawlStore;
 /// do bludv manda quando a referência do portão expirou).
 struct Expirado;
 
+const EXPIRADO: &str = "resolver: http 502 bludv: portao de anuncio (link expirado)";
+
 impl GateResolver for Expirado {
     fn resolve<'a>(&'a self, _gate: &'a str, _post: &'a str) -> GateFuture<'a> {
-        Box::pin(async {
-            Err("resolver: http 502 bludv: portao de anuncio (link expirado)".to_string())
-        })
+        Box::pin(async { Err(EXPIRADO.to_string()) })
     }
 }
 
@@ -56,6 +56,55 @@ fn portoes_restantes(caminho: &str) -> i64 {
         .expect("contagem")
 }
 
+/// Avança o recuo sem dormir e relê a evidência por uma conexão nova.
+fn proxima_rodada(caminho: &str) -> crate::store::ops::GateRow {
+    let db = CrawlStore::open(caminho).unwrap();
+    db.conn()
+        .execute("UPDATE crawl_url SET next_at=0", [])
+        .unwrap();
+    db.take_gate_batch(1)
+        .unwrap()
+        .pop()
+        .expect("portão ainda pendente")
+}
+
+#[tokio::test]
+async fn falhas_mistas_interrompem_expiracoes_sem_perder_recuo() {
+    let dir = tempfile::tempdir().unwrap();
+    let caminho = dir.path().join("crawl.db").to_str().unwrap().to_string();
+    semear_com_tries(&caminho, "post-1", 2);
+    let node = node_falso(false).await;
+    let ex = executor(
+        &caminho,
+        &node,
+        None,
+        Arc::new(Expirado),
+        Arc::new(FlareFake { ocupado: false }),
+        20,
+    );
+    for (erro, streak, tries) in [
+        (EXPIRADO, 1, 3),
+        ("pendente no resolver (cadeia em curso ou fria)", 1, 3),
+        (EXPIRADO, 2, 4),
+        ("resolver: timeout", 0, 5),
+        (EXPIRADO, 1, 6),
+        (EXPIRADO, 2, 7),
+    ] {
+        let gate = proxima_rodada(&caminho);
+        ex.payment_failed(&gate, erro).await;
+        let next = proxima_rodada(&caminho);
+        assert_eq!(
+            (next.expiry_streak, next.row.tries),
+            (streak, tries),
+            "{erro}"
+        );
+    }
+    let gate = proxima_rodada(&caminho);
+    ex.defer_delivery(&gate, "re-entrega", "timeout", 0).await;
+    let next = proxima_rodada(&caminho);
+    assert_eq!((next.expiry_streak, next.row.tries), (0, 8));
+}
+
 /// 3ª falha com veredito "expirado" fecha a linha como `error` terminal e tira
 /// o portão da fila — pagar de novo um link morto é queimar FlareSolverr e o
 /// teto por hora na frente dos portões novos.
@@ -63,7 +112,7 @@ fn portoes_restantes(caminho: &str) -> i64 {
 async fn portao_expirado_persistente_vira_terminal() {
     let dir = tempfile::tempdir().expect("tempdir");
     let caminho = dir.path().join("crawl.db").to_str().unwrap().to_string();
-    semear_com_tries(&caminho, "post-1", 2); // a próxima falha é a 3ª
+    semear_gate(&caminho, "post-1", GATE);
     let ingest = IngestFake::novo(Recusa::Nunca);
     let node = node_falso(false).await;
     let ex = executor(
@@ -74,6 +123,10 @@ async fn portao_expirado_persistente_vira_terminal() {
         Arc::new(FlareFake { ocupado: false }),
         4,
     );
+    for n in 1..=2 {
+        ex.run_round().await.expect("rodada");
+        assert_eq!(proxima_rodada(&caminho).expiry_streak, n);
+    }
     let report = ex.run_round().await.expect("rodada");
     assert_eq!(report.paid, 0);
     let (status, tries, next_at) = ler_linha(&caminho, "post-1");

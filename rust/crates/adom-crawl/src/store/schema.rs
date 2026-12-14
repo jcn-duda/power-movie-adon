@@ -88,6 +88,17 @@ pub fn migrate(conn: &rusqlite::Connection) -> Result<(), rusqlite::Error> {
     conn.execute_batch(CRAWL_RUN_SITE_INDEX)?;
     conn.execute_batch(CRAWL_STATE_DDL)?;
     conn.execute_batch(CRAWL_GATE_DDL)?;
+    // Filas antigas não provam expirações consecutivas. Nunca inferir pelo tries.
+    let has_streak: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('crawl_gate') WHERE name='expiry_streak')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !has_streak {
+        conn.execute_batch(
+            "ALTER TABLE crawl_gate ADD COLUMN expiry_streak INTEGER NOT NULL DEFAULT 0",
+        )?;
+    }
     Ok(())
 }
 
@@ -124,6 +135,26 @@ mod tests {
             tables.contains(&"crawl_state".to_string()),
             "crawl_state deve existir"
         );
+    }
+
+    #[test]
+    fn migracao_preserva_portao_legado_sem_inferir_expiracoes() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(CRAWL_GATE_DDL).unwrap();
+        conn.execute_batch(
+            "INSERT INTO crawl_gate(site,url_key,gate) VALUES ('bludv','post','gate')",
+        )
+        .unwrap();
+        migrate(&conn).unwrap();
+        migrate(&conn).unwrap();
+        let streak: u32 = conn
+            .query_row(
+                "SELECT expiry_streak FROM crawl_gate WHERE gate='gate'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(streak, 0);
     }
 
     /// O índice `crawl_url_due` é criado corretamente.

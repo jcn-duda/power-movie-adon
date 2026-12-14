@@ -154,7 +154,9 @@ fn reparo_gate_expirado_fecha_os_persistentes_uma_vez() {
     let expirado = "resolver: http 502 bludv: portao de anuncio (link expirado)";
     for (key, tries, erro) in [
         ("/velho-expirado/", 12_u32, expirado),
-        ("/jovem-expirado/", 2, expirado),
+        ("/jovem-expirado/", 12, expirado),
+        ("/sem-data/", 12, expirado),
+        ("/outro-erro/", 12, "certificado expirado"),
         (
             "/velho-outro/",
             15,
@@ -170,13 +172,18 @@ fn reparo_gate_expirado_fecha_os_persistentes_uma_vez() {
             )
             .expect("dano");
     }
+    store.conn().execute(
+        "UPDATE crawl_url SET checked_at = CASE WHEN url_key = '/sem-data/' THEN 0 ELSE ?1 END \
+         WHERE url_key != '/jovem-expirado/'",
+        [now_ms() - crate::gate::GATE_TTL_MS],
+    ).unwrap();
     semear_estado(&store, site, "/pago/", "done", 3, "", 0);
 
     assert_eq!(store.repair_gate_expired_once().expect("reparo"), 1);
     let (status, _, next_at, erro, _, _) = ler(&store, site, "/velho-expirado/");
     assert_eq!((status.as_str(), next_at), ("error", 0));
     assert!(erro.contains("expirado"), "veredito fica para diagnóstico");
-    assert_eq!(portoes(&store), 2, "só o portão alvo saiu da fila");
+    assert_eq!(portoes(&store), 4, "só o portão alvo saiu da fila");
     assert_eq!(ler(&store, site, "/jovem-expirado/").0, "gate-pending");
     assert_eq!(ler(&store, site, "/velho-outro/").0, "gate-pending");
     assert_eq!(ler(&store, site, "/pago/").0, "done");

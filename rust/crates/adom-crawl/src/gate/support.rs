@@ -93,7 +93,7 @@ impl GateResolver for ResolverFake {
             chamadas.fetch_add(1, Ordering::SeqCst);
             if falha {
                 // Mesmo corpo reservado do resolver real (503 + gate_pending).
-                return Err("pendente no resolver".to_string());
+                return Err(super::resolver::PENDING.to_string());
             }
             Ok(format!("{MAGNET}&g={gate}&post={post}"))
         })

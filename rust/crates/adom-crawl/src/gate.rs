@@ -16,7 +16,7 @@
 //! (`error_backoff_ms` do motor) antes de voltar ao lote — sem recuo, a cabeça
 //! da fila comia o teto por hora para sempre; "pendente" da cadeia em curso
 //! repete sem recuo. A ENTREGA recusada pela ingestão recua pela mesma régua.
-//! Exceção: portão EXPIRADO persistente (3ª falha com veredito "expirado", ou
+//! Exceção: portão EXPIRADO persistente (3º veredito "expirado" consecutivo, ou
 //! a 1ª quando a linha já passou do TTL medido ~26–31 dias) vira terminal — o
 //! link morreu e pagar de novo é queimar FlareSolverr à toa (`gate/failure.rs`).
 //!
@@ -37,6 +37,7 @@ mod work;
 
 pub use config::GateExecutorConfig;
 pub use resolver::{FlareProbe, GateFuture, GateResolver, HttpGateResolver};
+pub(crate) use resolver::{EXPIRED_RESPONSE, GATE_TTL_MS};
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex as StdMutex};
@@ -297,7 +298,7 @@ impl GateExecutor {
         if let Some(magnet) = pago_antes {
             return match self.deliver(g, &magnet).await {
                 Ok(()) => RowOutcome::Paid,
-                Err(e) => self.defer_delivery(g, "re-entrega", &e).await,
+                Err(e) => self.defer_delivery(g, "re-entrega", &e, 0).await,
             };
         }
 
@@ -335,7 +336,8 @@ impl GateExecutor {
                 // Magnet pago e durável: a re-entrega (sem novo pagamento)
                 // espera o recuo.
                 self.state.lock().await.spent_this_hour += 1;
-                self.defer_delivery(g, "entrega após pagamento", &e).await
+                self.defer_delivery(g, "entrega após pagamento", &e, 0)
+                    .await
             }
         }
     }

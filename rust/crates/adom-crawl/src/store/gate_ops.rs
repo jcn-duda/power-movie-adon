@@ -52,7 +52,7 @@ impl CrawlStore {
         let mut stmt = self.conn().prepare(
             "SELECT u.site, u.url, u.url_key, u.lastmod, u.kind, u.status, u.imdb, u.tries, \
                     u.next_at, u.checked_at, u.releases, u.error, u.progress, u.added_at, \
-                    g.gate, g.title, g.year, g.imdb, g.kind \
+                    g.gate, g.title, g.year, g.imdb, g.kind, g.expiry_streak \
              FROM crawl_url u \
              JOIN crawl_gate g ON g.site = u.site AND g.url_key = u.url_key \
              WHERE u.status = 'gate-pending' AND u.next_at <= ?2 \
@@ -67,6 +67,7 @@ impl CrawlStore {
                 year: row.get(16)?,
                 imdb: row.get(17)?,
                 kind: row.get(18)?,
+                expiry_streak: row.get(19)?,
             })
         })?;
         let collected: Result<Vec<_>, _> = rows.collect();
@@ -83,12 +84,22 @@ impl CrawlStore {
         url_key: &str,
         next_at: i64,
         error: &str,
+        expiry_streak: u32,
     ) -> Result<(), StoreError> {
-        self.conn().execute(
+        // O recuo e a evidência do portão precisam sobreviver juntos ao restart.
+        let tx = self.conn().unchecked_transaction()?;
+        let changed = tx.execute(
             "UPDATE crawl_url SET tries=tries+1, next_at=?3, error=?4 \
              WHERE site=?1 AND url_key=?2 AND status='gate-pending'",
             params![site, url_key, next_at, error],
         )?;
+        if changed > 0 {
+            tx.execute(
+                "UPDATE crawl_gate SET expiry_streak=?3 WHERE site=?1 AND url_key=?2",
+                params![site, url_key, expiry_streak],
+            )?;
+        }
+        tx.commit()?;
         Ok(())
     }
 

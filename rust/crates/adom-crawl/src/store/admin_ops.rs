@@ -218,12 +218,12 @@ impl CrawlStore {
     }
 
     /// Reparo ÚNICO dos portões BLUDV expirados persistentes: `gate-pending`
-    /// com `tries >= 10` e veredito "expirado" no erro. Medido em 2026-11-15:
+    /// com `tries >= 10`, TTL vencido e veredito exato. Medido em 2026-11-15:
     /// 351 portões assim, todos do host antigo (TTL ~26–31 dias, 3/3 sondados
     /// mortos) — contra um throughput de ~67 pagamentos/dia, a fila antiga
     /// nunca drenaria a tempo e comia o teto na frente dos portões novos.
     /// Vira `error` terminal (mesma régua do `expire_gate` do executor, que
-    /// dali em diante fecha os novos na 3ª falha); revive por `lastmod` novo
+    /// fecha os novos na 3ª expiração consecutiva); revive por `lastmod` novo
     /// ou "Reprocessar erros". Marcador global: o dano é da fila, não de um
     /// site — e a 2ª rodada é no-op.
     pub fn repair_gate_expired_once(&self) -> Result<u32, StoreError> {
@@ -232,17 +232,19 @@ impl CrawlStore {
         if self.get_state(MARK_SITE, MARK)?.is_some() {
             return Ok(0);
         }
+        let cutoff = super::ops::now_ms().saturating_sub(crate::gate::GATE_TTL_MS);
+        let expired = params![crate::gate::EXPIRED_RESPONSE, cutoff];
         let tx = self.conn().unchecked_transaction()?;
         tx.execute(
             "DELETE FROM crawl_gate WHERE (site, url_key) IN (\
              SELECT site, url_key FROM crawl_url \
-             WHERE status = 'gate-pending' AND tries >= 10 AND error LIKE '%expirado%')",
-            [],
+             WHERE status = 'gate-pending' AND tries >= 10 AND error = ?1 AND checked_at BETWEEN 1 AND ?2)",
+            expired,
         )?;
         let affected = tx.execute(
             "UPDATE crawl_url SET status = 'error', next_at = 0 \
-             WHERE status = 'gate-pending' AND tries >= 10 AND error LIKE '%expirado%'",
-            [],
+             WHERE status = 'gate-pending' AND tries >= 10 AND error = ?1 AND checked_at BETWEEN 1 AND ?2",
+            expired,
         )?;
         tx.commit()?;
         self.set_state(MARK_SITE, MARK, &affected.to_string())?;
