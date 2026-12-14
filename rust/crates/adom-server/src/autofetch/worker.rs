@@ -51,6 +51,7 @@ impl Default for WorkerConfig {
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AutofetchStatus {
+    pub(crate) channel: super::backlog::ChannelStats,
     /// `AUTOFETCH_WORKER=on` E adaptador presente. `false` = nada consome canal.
     pub(crate) enabled: bool,
     /// `prepared` | `paused` | `active` (`unavailable` é da rota sem worker).
@@ -202,6 +203,12 @@ impl AutofetchHandle {
         let snapshot = self.inner.snapshot();
         let live = snapshot.live_counts;
         AutofetchStatus {
+            channel: self
+                .inner
+                .control
+                .as_ref()
+                .map(|c| c.backlog.stats())
+                .unwrap_or_default(),
             enabled: self.inner.enabled,
             phase: phase_of(self.inner.enabled, config.paused),
             paused: config.paused,

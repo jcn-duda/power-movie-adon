@@ -11,16 +11,36 @@ const LIMIT: usize = 256;
 #[derive(Default)]
 pub(super) struct Backlog(Mutex<State>);
 
+#[derive(Clone, Copy, Debug, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ChannelStats {
+    pending: usize,
+    deferred: u64,
+    retried: u64,
+    rejected: u64,
+    pub(super) downloads_accepted: u64,
+}
+
 #[derive(Default)]
 struct State {
     pending: VecDeque<Message>,
     sender: Option<WeakSender<Message>>,
-    deferred: u64,
-    retried: u64,
-    rejected: u64,
+    stats: ChannelStats,
 }
 
 impl Backlog {
+    pub(super) fn stats(&self) -> ChannelStats {
+        let state = self.lock();
+        ChannelStats {
+            pending: state.pending.len(),
+            ..state.stats
+        }
+    }
+
+    pub(super) fn accepted(&self, count: usize) {
+        self.lock().stats.downloads_accepted += count as u64;
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -32,11 +52,11 @@ impl Backlog {
             Err(TrySendError::Full(msg)) if state.pending.len() < LIMIT => {
                 state.sender.get_or_insert_with(|| tx.downgrade());
                 state.pending.push_back(msg);
-                state.deferred += 1;
+                state.stats.deferred += 1;
                 true
             }
             Err(_) => {
-                state.rejected += 1;
+                state.stats.rejected += 1;
                 false
             }
         }
@@ -50,7 +70,7 @@ impl Backlog {
         if let Some(tx) = state.sender.as_ref().and_then(WeakSender::upgrade) {
             if let Some(msg) = state.pending.pop_front() {
                 match tx.try_send(msg) {
-                    Ok(()) => state.retried += 1,
+                    Ok(()) => state.stats.retried += 1,
                     Err(err) => state.pending.push_front(err.into_inner()),
                 }
             }
@@ -83,9 +103,11 @@ mod tests {
             }
         }
         assert!(queue.receive(&mut rx).is_err());
-        assert_eq!(queue.lock().retried, LIMIT as u64 + 1);
+        assert_eq!(queue.stats().pending, 0);
+        assert_eq!(queue.stats().deferred, LIMIT as u64 + 1);
+        assert_eq!(queue.stats().retried, LIMIT as u64 + 1);
         drop(rx);
         assert!(!send(1000));
-        assert_eq!(queue.lock().rejected, 2);
+        assert_eq!(queue.stats().rejected, 2);
     }
 }

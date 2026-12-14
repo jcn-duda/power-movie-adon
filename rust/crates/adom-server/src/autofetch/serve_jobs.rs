@@ -166,6 +166,7 @@ impl<'a> Engine<'a> {
         if let Some(label) = report.refused {
             pass.skip(label, 1);
         }
+        self.control.backlog.accepted(report.enqueued.len());
         pass.enqueued += report.enqueued.len();
         if report.enqueued.is_empty() {
             return;

@@ -76,6 +76,7 @@ async fn passagem_enfileira_arma_o_lote_e_conta_os_skips() {
 
     assert_eq!(pass.jobs, 1);
     assert_eq!(pass.enqueued, 2);
+    assert_eq!(control.backlog.stats().downloads_accepted, 2);
     assert_eq!(pass.scheduled, 1);
     assert!(pass.errors.is_empty(), "{:?}", pass.errors);
     // Lote armado com os hashes aceitos.
@@ -264,6 +265,7 @@ async fn terminal_com_fila_viva_drena_o_proximo_com_hold() {
     let pass = engine.run_once(&mut rx, now).await;
     assert_eq!(pass.rechecked, 1);
     assert_eq!(pass.drained, 1);
+    assert_eq!(control.backlog.stats().downloads_accepted, 1);
     assert!(QueueV3::new(&kv)
         .is_dead(ADAPTER, ACCOUNT, &dead, now)
         .unwrap());

@@ -38,13 +38,9 @@ use crate::harvest::HarvestHandle;
 pub(crate) use super::control::{Control, Snapshot};
 pub(crate) use super::ports::DebridFactory;
 
-/// Capacidade do canal: absorve a rajada de buscas enquanto a passagem anda,
-/// sem bloquear quem publica. Cada busca emite até TRÊS trabalhos
-/// (`autofetch_batch`, `br_probe`, `season_key`) e o laço só esvazia o canal
-/// entre um lote e outro. Com 64, 135 buscas em ~5 min (bench local de
-/// 2026-12-14) perderam 53 trabalhos: canal cheio volta ao Node, que desde o
-/// corte do TS não executa nada. O TS rodava tudo em memória, sem teto; 1024
-/// lotes cabem em poucas dezenas de MB no pior caso.
+/// Canal principal. Quando cheio, o consumidor repõe as vagas pela reserva
+/// FIFO de `backlog`. Somente o excedente das duas capacidades é recusado
+/// por saturação. Cada busca pode emitir até três trabalhos.
 pub(crate) const CHANNEL_CAPACITY: usize = 1024;
 
 /// Trabalho do canal.
@@ -304,7 +300,11 @@ impl<'a> Engine<'a> {
         )
         .await
         {
-            Ok(report) => usize::from(report.started.is_some()),
+            Ok(report) => {
+                let started = usize::from(report.started.is_some());
+                self.control.backlog.accepted(started);
+                started
+            }
             Err(err) => {
                 pass.errors.push(err);
                 0
