@@ -41,7 +41,30 @@ pub(super) fn pack_meta(meta: &SearchMeta) -> Option<SearchMeta> {
         .as_ref()
         .and(meta.pt_title.as_ref())
         .map(|pt| format!("{pt} {s}"));
-    pack.original_query = meta.original_query.as_ref().map(|o| format!("{o} {s}"));
+    // Se o catálogo não forneceu título original, use um alias conhecido como
+    // degrau sequencial da mesma consulta. Há séries com nome de catálogo que
+    // não é o publicado pelos indexers (principalmente anime); o fallback
+    // mantém o mesmo orçamento por tarefa e o build ainda valida o episódio.
+    // Só usamos o campo explicitamente marcado como inglês. `names` também
+    // contém títulos BR e aliases de idioma desconhecido, que não são bons
+    // degraus para os indexers globais.
+    let alias = meta.titles.as_ref().and_then(|titles| titles.en.as_deref());
+    let alias = alias.filter(|name| {
+        let normalized = adom_core::normalize_title(name);
+        !name.trim().is_empty()
+            && !normalized.is_empty()
+            && normalized != adom_core::normalize_title(&meta.name)
+            && meta
+                .pt_title
+                .as_deref()
+                .is_none_or(|pt| normalized != adom_core::normalize_title(pt))
+            && !normalized.ends_with(&s.to_ascii_lowercase())
+    });
+    pack.original_query = meta
+        .original_query
+        .as_deref()
+        .or(alias)
+        .map(|name| format!("{name} {s}"));
     // O TS não passa o degrau multiobra na coleta do pack.
     pack.multi_work_query = None;
     Some(pack)

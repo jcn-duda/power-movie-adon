@@ -43,6 +43,62 @@ fn sem_query_pt_nao_ha_pack_pt_e_filme_nao_tem_pack() {
 }
 
 #[test]
+fn pack_nao_repete_titulo_principal_pt_ou_temporada() {
+    let mut meta = serie();
+    meta.pt_title = Some("Naruto Clássico".into());
+    meta.pt_query = Some("Naruto Clássico S01E01".into());
+    for name in ["NARUTO", "Naruto Classico", "Naruto Shippuden S01", "..."] {
+        meta.titles = Some(adom_core::PtTitleDualTitles {
+            en: Some(name.into()),
+            ..Default::default()
+        });
+        assert_eq!(pack_meta(&meta).unwrap().original_query, None, "{name}");
+    }
+}
+
+#[test]
+fn pack_usa_alias_conhecido_quando_nao_ha_titulo_original() {
+    let mut meta = serie();
+    meta.name = "FMA Brotherhood".into();
+    meta.names = vec!["FMA Brotherhood".into(), "鋼の錬金術師".into()];
+    meta.titles = Some(adom_core::PtTitleDualTitles {
+        en: Some("Fullmetal Alchemist: Brotherhood".into()),
+        pt: Some("Fullmetal Alchemist: Brotherhood".into()),
+        ..Default::default()
+    });
+    let pack = pack_meta(&meta).expect("série tem pack");
+    assert_eq!(
+        pack.original_query.as_deref(),
+        Some("Fullmetal Alchemist: Brotherhood S01")
+    );
+    assert_eq!(pack.names, ["FMA Brotherhood", "鋼の錬金術師"]);
+
+    // O plano passa esse valor ao `original_query`, que o cliente Jackett
+    // consome como degrau sequencial se a query principal não trouxer itens.
+    let planned = adom_core::plan_jackett_queries(
+        &pack.query,
+        pack.pt_query.as_deref(),
+        &["global".into()],
+        &[],
+        &[],
+        None,
+        pack.original_query.as_deref(),
+        None,
+    );
+    assert_eq!(
+        planned[0].original.as_deref(),
+        pack.original_query.as_deref()
+    );
+
+    // O título original explícito continua prioritário sobre aliases genéricos.
+    meta.original_query = Some("NARUTO ORIGINAL".into());
+    assert_eq!(
+        pack_meta(&meta).expect("pack").original_query.as_deref(),
+        Some("NARUTO ORIGINAL S01")
+    );
+}
+
+#[test]
 fn fusao_por_hash_acrescenta_novo_e_so_sobe_seeders() {
     let mut base = vec![item(&"a".repeat(40), 5.0), item(&"b".repeat(40), 9.0)];
     let pack = vec![
