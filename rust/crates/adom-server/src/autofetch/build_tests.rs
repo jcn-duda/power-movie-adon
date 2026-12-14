@@ -98,12 +98,41 @@ fn alldebrid_usa_o_cache_db_e_fail_safe_sem_inventario() {
 #[test]
 fn ledger_rd_liga_a_prova_de_cache() {
     let _guard = test_lock();
+    struct EnvReset(&'static str, Option<String>);
+    impl Drop for EnvReset {
+        fn drop(&mut self) {
+            unsafe {
+                match &self.1 {
+                    Some(v) => std::env::set_var(self.0, v),
+                    None => std::env::remove_var(self.0),
+                }
+            }
+        }
+    }
+    let _prev_url = EnvReset("DEBRID_RD_ORACLE_STREMTHRU_URL", std::env::var("DEBRID_RD_ORACLE_STREMTHRU_URL").ok());
+    let _prev_tok = EnvReset("DEBRID_RD_ORACLE_STREMTHRU_TOKEN", std::env::var("DEBRID_RD_ORACLE_STREMTHRU_TOKEN").ok());
+    let _prev_tor = EnvReset("DEBRID_RD_ORACLE_TORRENTIO", std::env::var("DEBRID_RD_ORACLE_TORRENTIO").ok());
+
     let (_com, com) = setup(true);
     let (_sem, sem) = setup(false);
     let scope = "realdebrid:conta-de-teste";
+
+    unsafe {
+        std::env::remove_var("DEBRID_RD_ORACLE_STREMTHRU_URL");
+        std::env::remove_var("DEBRID_RD_ORACLE_STREMTHRU_TOKEN");
+        std::env::remove_var("DEBRID_RD_ORACLE_TORRENTIO");
+    }
+    assert!(
+        !com.ports_for("realdebrid", API_KEY, scope)
+            .expect("sem oráculo")
+            .capabilities()
+            .cache_known
+    );
+
+    unsafe { std::env::set_var("DEBRID_RD_ORACLE_STREMTHRU_URL", "http://stremthru.test"); }
     assert!(
         com.ports_for("realdebrid", API_KEY, scope)
-            .expect("com ledger")
+            .expect("com ledger e oráculo")
             .capabilities()
             .cache_known
     );

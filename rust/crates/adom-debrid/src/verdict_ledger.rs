@@ -29,6 +29,32 @@ pub fn rd_oracle_enabled() -> bool {
     env_flag("DEBRID_RD_ORACLE")
 }
 
+/// Mesmo gate de `src/debrid/rd-oracle.ts`: oráculo ligado + endpoint + credencial.
+pub fn rd_oracle_available(api_key: &str) -> bool {
+    if !rd_oracle_enabled() {
+        return false;
+    }
+    let has_key = !api_key.trim().is_empty();
+    let stremthru_url = env_non_empty("DEBRID_RD_ORACLE_STREMTHRU_URL");
+    let stremthru_tok = env_non_empty("DEBRID_RD_ORACLE_STREMTHRU_TOKEN");
+    let stremthru_live = stremthru_url && (stremthru_tok || has_key);
+
+    let torrentio_on = std::env::var("DEBRID_RD_ORACLE_TORRENTIO")
+        .map(|v| v.trim() == "true")
+        .unwrap_or(false);
+    let torrentio_url = std::env::var("DEBRID_RD_ORACLE_TORRENTIO_URL")
+        .map(|v| !v.trim().is_empty())
+        .unwrap_or(true);
+    let torrentio_key = env_non_empty("DEBRID_RD_ORACLE_TORRENTIO_KEY");
+    let torrentio_live = torrentio_on && torrentio_url && (torrentio_key || has_key);
+
+    stremthru_live || torrentio_live
+}
+
+fn env_non_empty(name: &str) -> bool {
+    std::env::var(name).is_ok_and(|v| !v.trim().is_empty())
+}
+
 /// `DEBRID_RD_GATE` — o gate AIMD é para escrita na conta; a checagem não
 /// escreve na conta. Exposto para diagnóstico e para os testes provarem que o
 /// switch não derruba o veredito.

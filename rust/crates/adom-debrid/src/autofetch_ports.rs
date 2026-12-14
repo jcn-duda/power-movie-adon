@@ -108,6 +108,8 @@ pub struct RdPorts {
     torrents: Arc<RealDebrid>,
     /// Sem ledger o `check` responde sempre `known:false`.
     ledger: Option<RdLedgerPeek>,
+    /// Oráculo externo disponível para esta credencial (`rd_oracle_available`).
+    oracle_available: bool,
     /// Espera entre os polls de `/torrents/info` (produção: 700 ms).
     pub poll_wait: Duration,
 }
@@ -124,12 +126,18 @@ impl RdPorts {
             manager: RealDebridAutofetch::new(gate, uncertain),
             torrents,
             ledger: None,
+            oracle_available: false,
             poll_wait: Duration::from_millis(700),
         }
     }
 
     pub fn with_ledger(mut self, peek: RdLedgerPeek) -> Self {
         self.ledger = Some(peek);
+        self
+    }
+
+    pub fn with_oracle(mut self, available: bool) -> Self {
+        self.oracle_available = available;
         self
     }
 }
@@ -230,7 +238,7 @@ impl AutofetchPorts {
     fn cache_known(&self) -> bool {
         match &self.backend {
             Backend::DebridLink(_) => false,
-            Backend::RealDebrid(ports) => ports.ledger.is_some(),
+            Backend::RealDebrid(ports) => ports.ledger.is_some() && ports.oracle_available,
             _ => true,
         }
     }
