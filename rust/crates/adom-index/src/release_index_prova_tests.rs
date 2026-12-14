@@ -30,6 +30,16 @@ fn item(titulo: &str, hash: &str) -> serde_json::Value {
     json!({ "title": titulo, "infoHash": hash, "isBr": true, "seeders": 4 })
 }
 
+/// Prova de arquivo 1080p sem episódio: só áudio e nome variam entre os testes.
+fn prova(audio: &str, nome: &str) -> FileEvidence {
+    FileEvidence {
+        a: audio.into(),
+        e: None,
+        q: "1080p".into(),
+        n: nome.into(),
+    }
+}
+
 fn grava(
     store: &ReleaseIndexStore,
     imdb: &str,
@@ -132,12 +142,7 @@ fn miss_de_filme_vale_so_para_a_obra_do_pack() {
 #[test]
 fn file_evidence_grava_no_formato_do_node() {
     let s = store();
-    let ev = FileEvidence {
-        a: "por".into(),
-        e: None,
-        q: "1080p".into(),
-        n: "Filme".into(),
-    };
+    let ev = prova("por", "Filme");
     assert!(s.mark_file_evidence(H1, &ev, NOW).unwrap());
     assert!(!s.mark_file_evidence(H1, &ev, NOW).unwrap());
     assert_eq!(s.file_evidence(H1, NOW), Some(ev));
@@ -181,12 +186,7 @@ fn prova_de_arquivo_sobrevive_a_cota_idx_com_reserva_limitada() {
         }
     }
 
-    let ev = FileEvidence {
-        a: "Dual".into(),
-        e: None,
-        q: "1080p".into(),
-        n: "real.mkv".into(),
-    };
+    let ev = prova("Dual", "real.mkv");
     assert!(s.mark_file_evidence(H1, &ev, NOW).unwrap());
     assert_eq!(s.file_evidence(H1, NOW), Some(ev.clone()));
     assert_eq!(s.count_live(NOW).unwrap(), 2_000);
@@ -208,12 +208,7 @@ fn provas_sem_pressao_nao_sao_podadas_e_excesso_limita_as_mais_novas() {
         }
     }
     let newest = "cc03000000000000000000000000000000000003";
-    let ev = FileEvidence {
-        a: "Dual".into(),
-        e: None,
-        q: "1080p".into(),
-        n: "real.mkv".into(),
-    };
+    let ev = prova("Dual", "real.mkv");
     // Atingir a subcota não apaga provas enquanto o balde ainda tem espaço.
     assert!(s.mark_file_evidence(newest, &ev, NOW).unwrap());
     assert_eq!(s.file_evidence("old0000", NOW), Some(ev.clone()));
@@ -362,17 +357,7 @@ fn snapshot_agrega_so_as_obras_pedidas_e_ignora_miss_e_file() {
         None,
     );
     s.mark_missing("tt1", ep(1, 1), H2, NOW).unwrap();
-    s.mark_file_evidence(
-        H1,
-        &FileEvidence {
-            a: "por".into(),
-            e: None,
-            q: "1080p".into(),
-            n: "x".into(),
-        },
-        NOW,
-    )
-    .unwrap();
+    s.mark_file_evidence(H1, &prova("por", "x"), NOW).unwrap();
 
     let um = s.snapshot_works(&["tt1".to_string()], NOW).unwrap();
     assert_eq!(um.len(), 1);
