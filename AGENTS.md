@@ -506,6 +506,12 @@ o resto do código não conhece serviço específico. Resolução só no **play*
   (em voo no lote do recheck, fora do `dead:`; faixa pronta = cheia) e o
   excedente fica ADIADO na fila — dublado é raro, nunca descarte. O dreno lê o
   mesmo teto do lote e o iniciado entra no recheck (`lot.hashes.add` do TS).
+  O dreno também reserva o **teto por obra** como o aceite imediato
+  (`enqueue_drain_obra.rs`; teto fechado = adiado, recusa devolve a vaga) e,
+  no aceite, grava o registro `o:` e a meta do marker da AllDebrid — sem
+  ela a evicção F6 nunca tira o fallback drenado da conta.
+  `ab=0` na URL (usuário desligou o download) **não emite o lote**
+  (`EffectContext::autofetch_opt_out`); ausente segue o operador.
   Fim do lote: a sobra da checagem (na AllDebrid checar é upload) passa pela
   checagem + limpeza da busca (`release_check`, fatos do feed nativo); no boot
   o `adhold` marcado `by:"chupim"` sem marker é órfão e é solto.
@@ -531,6 +537,9 @@ o resto do código não conhece serviço específico. Resolução só no **play*
   `season_key` (`season_step`); a cada passagem, a represa `sup:`
   (`serve.rs:155` → `suppressed_step`) e a evicção F6 (`serve.rs:175-176`).
   Kind desconhecido vira `Skip("unknown-kind")` — não volta ao Node.
+  Canal cheio (`serve::CHANNEL_CAPACITY`, 1024) devolve o trabalho ao Node,
+  que NÃO executa: é perda (log `PERDIDO`). Com 64, uma rajada perdeu 53
+  em 90 min — não encolha o canal.
 - **O corpo TS do Chupim SAIU** (leva B4, 2026-10-28), como antes o dos
   resolvers e o do raspador. Em `src/providers/` o assunto virou **ponte e
   painel**: `autofetch.ts` (encolhido — reindexação no boot, `markerActive` de
