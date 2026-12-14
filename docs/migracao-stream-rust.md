@@ -45,7 +45,7 @@ config e o resto, em boa parte, pontes `*-native.ts` e schemas da config ao vivo
   produção com o corpus congelado (§R.3) como régua;
 - aceitação do Chupim em produção com duas contas de serviços diferentes
   (Leva C1, item 5); as duas divergências da Leva C1 (fill no RD e `readded`)
-  foram fechadas em R1 e R2;
+  já estavam fechadas desde `2a5ea72b` (2026-10-29);
 - o oráculo dos goldens é a tag `oraculo-esm` desde 2026-12-09 (o branch `esm`
   saiu): o worktree irmão nasce com `git worktree add ../adom-esm oraculo-esm`.
 
@@ -982,11 +982,15 @@ leva C1 (working tree da branch `rust`).
    Rollback: **imagem/commit anterior** — `AUTOFETCH_WORKER=off` desliga o
    Chupim e o efeito de trabalho é aceito na rota do Node só para constar em
    `nativeOnly`; não há env que devolva o trabalho ao Node.
-2. **Divergência (fill, RD) — RESOLVIDO (R1).** `season_fill.rs` consome
-   `CacheProof` via `debrid.cache_known()` (`autofetch_ports.rs`), e
-   `Build::ports_for` arma `RdPorts::with_oracle(rd_oracle_available(api_key))`
-   junto com o ledger `rdc:v2` — a mesma regra dinâmica do `current()`.
-3. **Divergência (`readded`) — RESOLVIDO (R2).** O veto `readded` da porta
+2. **Divergência (fill, RD) — RESOLVIDO em `2a5ea72b` (2026-10-29).**
+   `season_fill.rs` consome `CacheProof` via `debrid.cache_known()`
+   (`autofetch_ports.rs`); no RD a prova é o ledger `rdc:v2` armado em
+   `autofetch/build.rs`. Divergência PROPOSITAL do Node, que exigia ledger +
+   oráculo: nenhum código nativo consulta StremThru/Torrentio e o ⚡ do RD no
+   `/stream` vem só do ledger, então exigir o oráculo deixava a lista da
+   temporada velha depois do pack pronto. Uma tentativa de exigir o oráculo
+   (`084ac0a3`, 2026-12-13) foi revertida pelo mesmo motivo.
+3. **Divergência (`readded`) — RESOLVIDO em `2a5ea72b` (2026-10-29).** O veto `readded` da porta
    (`autofetch_ports_evict.rs`) sobe via `EvictOutcome.vetoed`, entra em
    `evict_job` (`report.skips["evict-readded"]`) e é publicado em
    `GET /autofetch` (`skips`).
