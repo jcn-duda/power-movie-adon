@@ -109,9 +109,18 @@ fn ledger_rd_liga_a_prova_de_cache() {
             }
         }
     }
-    let _prev_url = EnvReset("DEBRID_RD_ORACLE_STREMTHRU_URL", std::env::var("DEBRID_RD_ORACLE_STREMTHRU_URL").ok());
-    let _prev_tok = EnvReset("DEBRID_RD_ORACLE_STREMTHRU_TOKEN", std::env::var("DEBRID_RD_ORACLE_STREMTHRU_TOKEN").ok());
-    let _prev_tor = EnvReset("DEBRID_RD_ORACLE_TORRENTIO", std::env::var("DEBRID_RD_ORACLE_TORRENTIO").ok());
+    let _prev_url = EnvReset(
+        "DEBRID_RD_ORACLE_STREMTHRU_URL",
+        std::env::var("DEBRID_RD_ORACLE_STREMTHRU_URL").ok(),
+    );
+    let _prev_tok = EnvReset(
+        "DEBRID_RD_ORACLE_STREMTHRU_TOKEN",
+        std::env::var("DEBRID_RD_ORACLE_STREMTHRU_TOKEN").ok(),
+    );
+    let _prev_tor = EnvReset(
+        "DEBRID_RD_ORACLE_TORRENTIO",
+        std::env::var("DEBRID_RD_ORACLE_TORRENTIO").ok(),
+    );
 
     let (_com, com) = setup(true);
     let (_sem, sem) = setup(false);
@@ -129,7 +138,9 @@ fn ledger_rd_liga_a_prova_de_cache() {
             .cache_known
     );
 
-    unsafe { std::env::set_var("DEBRID_RD_ORACLE_STREMTHRU_URL", "http://stremthru.test"); }
+    unsafe {
+        std::env::set_var("DEBRID_RD_ORACLE_STREMTHRU_URL", "http://stremthru.test");
+    }
     assert!(
         com.ports_for("realdebrid", API_KEY, scope)
             .expect("com ledger e oráculo")

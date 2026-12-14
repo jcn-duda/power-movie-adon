@@ -29,7 +29,9 @@ use crate::torbox::TorBox;
 #[path = "verdict_ledger.rs"]
 mod verdict_ledger;
 use verdict_ledger::{now_ms, rd_ledger_known, rd_renew_hits};
-pub use verdict_ledger::{rd_gate_enabled, rd_ledger_enabled, rd_oracle_available, rd_oracle_enabled};
+pub use verdict_ledger::{
+    rd_gate_enabled, rd_ledger_enabled, rd_oracle_available, rd_oracle_enabled,
+};
 
 #[path = "verdict_files.rs"]
 pub(crate) mod verdict_files;
@@ -175,7 +177,17 @@ pub async fn check_service_report_files(
     store: Option<&Store>,
     facts: Option<&HoldsFacts>,
 ) -> Result<ServiceCheck, String> {
-    check_service_inner(service, api_key, hashes, file_hashes, timeout, store, facts, false).await
+    check_service_inner(
+        service,
+        api_key,
+        hashes,
+        file_hashes,
+        timeout,
+        store,
+        facts,
+        false,
+    )
+    .await
 }
 
 #[allow(clippy::too_many_arguments)]

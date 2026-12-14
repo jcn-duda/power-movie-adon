@@ -287,15 +287,24 @@ async fn check_quiet_nao_grava_fsz_nem_tsz_e_recusa_ad_rd() {
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     if cache_path.exists() {
         let store = crate::store::Store::open_cache_db(&cache_path).unwrap();
-        assert!(store.get(&format!("fsz:{hash}"), 0).unwrap().is_none(), "quiet não pode gravar fsz");
-        assert!(store.get(&format!("tsz:{hash}"), 0).unwrap().is_none(), "quiet não pode gravar tsz");
+        assert!(
+            store.get(&format!("fsz:{hash}"), 0).unwrap().is_none(),
+            "quiet não pode gravar fsz"
+        );
+        assert!(
+            store.get(&format!("tsz:{hash}"), 0).unwrap().is_none(),
+            "quiet não pode gravar tsz"
+        );
     }
 
     for svc in ["alldebrid", "realdebrid"] {
-        let bad = format!(
-            r#"{{"service":"{svc}","apiKey":"{KEY}","hashes":["{hash}"],"quiet":true}}"#
-        );
+        let bad =
+            format!(r#"{{"service":"{svc}","apiKey":"{KEY}","hashes":["{hash}"],"quiet":true}}"#);
         let (st, _) = call("segredo", Some("segredo"), "/debrid/check", &bad).await;
-        assert_eq!(st, StatusCode::BAD_REQUEST, "{svc} com quiet deve retornar 400");
+        assert_eq!(
+            st,
+            StatusCode::BAD_REQUEST,
+            "{svc} com quiet deve retornar 400"
+        );
     }
 }
