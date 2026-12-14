@@ -96,3 +96,32 @@ fn ano_sujo_vira_numero() {
     assert_eq!(year_of(&json!("2024–")), Some(2024));
     assert_eq!(year_of(&json!(null)), None);
 }
+
+#[test]
+fn recupera_audio_do_arquivo_mesmo_com_resolucao_sem_sobrescrever_negativa() {
+    let mut negative = item("Terminator 2 1991 1080p Dublado");
+    negative.proven_audio = Some(String::new());
+    let items = [item("Terminator 2 1991 1080p"), negative];
+    let map = files(vec![file("T2/Terminator.2.1991.Dublado.mkv", 9e9)]);
+    let out = stamp_proven_quality(&items, &map, &movie());
+    assert_eq!(out[0].proven_audio.as_deref(), Some("Dublado"));
+    assert_eq!(out[0].proven_quality, None);
+    assert_eq!(out[1].proven_audio.as_deref(), Some(""));
+}
+
+#[test]
+fn audio_do_pack_exige_o_episodio_certo_e_pt_explicito_no_video() {
+    let mut meta = SearchMeta::from_id("tt5753856");
+    meta.season = Some(1);
+    let items = [item("Dark S01 1080p Dublado")];
+    let map = files(vec![
+        file("Dark/Dark.S01E01.DUAL.PT-BR.mkv", 2e9),
+        file("Dublado/Dark.S01E02.Dual.Audio.JAP.ENG.mkv", 1e9),
+        file("Dark/Dark.S01E03.LEGENDADO.PT-BR.mkv", 1e9),
+    ]);
+    for (ep, expected) in [(1, Some("Dual")), (2, None), (3, None), (4, None)] {
+        meta.episode = Some(ep);
+        let out = stamp_proven_quality(&items, &map, &meta);
+        assert_eq!(out[0].proven_audio.as_deref(), expected, "episódio {ep}");
+    }
+}

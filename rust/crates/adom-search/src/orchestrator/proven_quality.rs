@@ -1,4 +1,4 @@
-//! Resolução PROVADA pelo arquivo do torrent (`provenQuality`).
+//! Resolução e áudio do arquivo selecionado para o play na lista nativa (`fsz`).
 //!
 //! Porte do `stampProvenQuality` do TS (`src/providers/probed-quality.ts`,
 //! apagado no `89f170d5` junto com o pipeline TS): o `map_stream` já lia
@@ -18,8 +18,8 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use adom_core::{
-    base_name, is_multi_work_collection, pick_file, quality_from_title, DebridFile, PickOutcome,
-    PlayHint, WorkHint, UNKNOWN_QUALITY,
+    audio_from_title, base_name, explicit_pt_audio, is_multi_work_collection, pick_file,
+    quality_from_title, DebridFile, PickOutcome, PlayHint, WorkHint, UNKNOWN_QUALITY,
 };
 use serde_json::Value;
 
@@ -40,8 +40,8 @@ fn year_of(value: &Value) -> Option<i64> {
     }
 }
 
-/// Resolução do arquivo que o play tocaria; `None` = sem prova.
-fn proven_for(files: &[DebridFile], title: &str, meta: &SearchMeta) -> Option<String> {
+/// Só o nome do vídeo selecionado. O diretório pode prometer outra faixa.
+fn selected_name(files: &[DebridFile], title: &str, meta: &SearchMeta) -> Option<String> {
     let work = if meta.season.is_none() && !meta.names.is_empty() {
         Some(WorkHint {
             names: meta.names.clone(),
@@ -60,11 +60,11 @@ fn proven_for(files: &[DebridFile], title: &str, meta: &SearchMeta) -> Option<St
     let PickOutcome::File { path, .. } = pick_file(files, &hint) else {
         return None;
     };
-    let quality = quality_from_title(&base_name(&path)).to_string();
-    (quality != UNKNOWN_QUALITY).then_some(quality)
+    Some(base_name(&path))
 }
 
-/// Carimba `proven_quality` nos itens sem resolução no título. Só clona a lista
+/// A lista já carregada pode sobreviver à perda de uma prova do índice.
+/// Não substitui vereditos existentes (inclusive áudio negativo). Só clona a lista
 /// quando algum item ganha prova (o caso comum não paga cópia).
 pub(super) fn stamp_proven_quality<'a>(
     items: &'a [RawItem],
@@ -76,22 +76,35 @@ pub(super) fn stamp_proven_quality<'a>(
     }
     let mut stamped: Option<Vec<RawItem>> = None;
     for (index, item) in items.iter().enumerate() {
-        if item.proven_quality.is_some() {
-            continue;
-        }
-        let title = item.title_text();
-        if quality_from_title(title) != UNKNOWN_QUALITY {
+        if item.proven_quality.is_some() && item.proven_audio.is_some() {
             continue;
         }
         let hash = item.hash();
         let Some(files) = files_by_hash.get(&hash) else {
             continue;
         };
-        let Some(quality) = proven_for(files, title, meta) else {
+        let title = item.title_text();
+        let Some(name) = selected_name(files, title, meta) else {
             continue;
         };
-        let list = stamped.get_or_insert_with(|| items.to_vec());
-        list[index].proven_quality = Some(quality);
+        if item.proven_quality.is_none() && quality_from_title(title) == UNKNOWN_QUALITY {
+            let quality = quality_from_title(&name);
+            if quality != UNKNOWN_QUALITY {
+                stamped.get_or_insert_with(|| items.to_vec())[index].proven_quality =
+                    Some(quality.to_string());
+            }
+        }
+        if item.proven_audio.is_none() && item.proven_name.is_none() {
+            let audio = audio_from_title(&name);
+            // DUAL sozinho não identifica os idiomas, inclusive em posts BR.
+            if matches!(audio, "Dublado" | "Nacional")
+                || (audio == "Dual" && explicit_pt_audio(&name))
+            {
+                let out = &mut stamped.get_or_insert_with(|| items.to_vec())[index];
+                out.proven_audio = Some(audio.to_string());
+                out.proven_name = Some(name);
+            }
+        }
     }
     match stamped {
         Some(list) => Cow::Owned(list),
