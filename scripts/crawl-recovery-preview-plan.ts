@@ -1,5 +1,31 @@
-import { crawlUrlKey } from '../test/helpers/pipeline-oracle/crawl/crawl-url-key.js';
 import type { CrawlUrlRow } from '../src/providers/crawl-types.js';
+
+function stripQuery(url: string): string {
+  return url.split('#')[0].split('?')[0];
+}
+
+function normalizePath(path: string): string {
+  const cut = stripQuery(path);
+  if (!cut) return '/';
+  const collapsed = cut.replace(/\/{2,}/g, '/');
+  if (collapsed.length > 1 && collapsed.endsWith('/')) return collapsed.replace(/\/+$/, '') || '/';
+  return collapsed;
+}
+
+function crawlUrlKey(raw: string): string {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  try {
+    return normalizePath(new URL(text).pathname);
+  } catch {
+    const cut = stripQuery(text);
+    const schemeAt = cut.indexOf('://');
+    if (schemeAt < 0) return normalizePath(cut);
+    const afterHost = cut.slice(schemeAt + 3);
+    const slashAt = afterHost.indexOf('/');
+    return normalizePath(slashAt >= 0 ? afterHost.slice(slashAt) : '/');
+  }
+}
 
 export type EvidenceSource = 'previous-check' | 'current-check' | 'operator';
 

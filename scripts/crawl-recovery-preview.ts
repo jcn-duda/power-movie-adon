@@ -1,9 +1,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { parseUrlRow } from '../test/helpers/pipeline-oracle/crawl/crawl-store-rules.js';
-import type { CrawlUrlRow } from '../src/providers/crawl-types.js';
+import type { CrawlUrlRow, CrawlUrlStatus } from '../src/providers/crawl-types.js';
 import { parseRecoveryManifest, planRecovery } from './crawl-recovery-preview-plan.js';
+
+function parseStatus(value: unknown): CrawlUrlStatus {
+  return value === 'inflight' || value === 'done' || value === 'no-torrent'
+    || value === 'no-work' || value === 'error' || value === 'simulated'
+    || value === 'partial' ? value : 'pending';
+}
+
+function parseUrlRow(r: Record<string, unknown>): CrawlUrlRow {
+  return {
+    site: String(r.site || ''),
+    url: String(r.url || ''),
+    lastmod: String(r.lastmod || ''),
+    kind: r.kind === 'tv_show' ? 'tv_show' : 'movie',
+    status: parseStatus(r.status),
+    imdb: r.imdb == null ? null : String(r.imdb),
+    tries: Number(r.tries) || 0,
+    nextAt: Number(r.next_at) || 0,
+    checkedAt: Number(r.checked_at) || 0,
+    releases: Number(r.releases) || 0,
+    error: String(r.error || ''),
+    progress: String(r.progress || ''),
+    addedAt: Number(r.added_at) || 0,
+  };
+}
 
 const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
