@@ -2,6 +2,9 @@ import config from '../../../../src/config.js';
 import * as log from '../../../../src/utils/logger.js';
 import * as metrics from '../../../../src/utils/metrics.js';
 import { kvForget, kvPeek, kvSet } from '../../../../src/utils/native-kv.js';
+import { assertSafeTestDb } from '../../db-guard.js';
+
+assertSafeTestDb('pipeline-oracle/debrid-bodies/alldebrid-inventory');
 import { prefix } from '../../../../src/utils/cache-keys.js';
 import { call, type AllDebridMagnet } from './alldebrid-api.js';
 

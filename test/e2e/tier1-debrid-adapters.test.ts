@@ -66,8 +66,8 @@ describe('Feature 10: Debrid Adapter Mock & Error Coverage', () => {
         },
       ],
       async () => {
-        assert.ok(pmAdapter.checkCached);
-        const res = await pmAdapter.checkCached('pm-key', [TEST_HASH_1, TEST_HASH_2]) as { cached: Set<string>; complete?: boolean };
+        assert.ok(pmBodies.checkCached);
+        const res = await pmBodies.checkCached('pm-key', [TEST_HASH_1, TEST_HASH_2]) as { cached: Set<string>; complete?: boolean };
         assert.ok(res.cached.has(TEST_HASH_1));
         assert.equal(res.cached.has(TEST_HASH_2), false);
 
@@ -189,8 +189,8 @@ describe('Feature 10: Debrid Adapter Mock & Error Coverage', () => {
         },
       ],
       async () => {
-        assert.ok(tbAdapter.checkCached);
-        const cachedRes = await tbAdapter.checkCached('tb-key', [TEST_HASH_1]) as { cached: Set<string>; complete?: boolean };
+        assert.ok(tbBodies.checkCached);
+        const cachedRes = await tbBodies.checkCached('tb-key', [TEST_HASH_1]) as { cached: Set<string>; complete?: boolean };
         assert.ok(cachedRes.cached.has(TEST_HASH_1));
 
         // O play TS saiu de src/ (corpo no oráculo): o BY_ID não o expõe mais.

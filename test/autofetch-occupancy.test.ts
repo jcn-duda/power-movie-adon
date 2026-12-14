@@ -8,6 +8,7 @@ import * as autofetch from '../src/providers/autofetch.js';
 import * as accountGate from './helpers/pipeline-oracle/autofetch-account-gate.js';
 import debrid from '../src/debrid/index.js';
 import * as torbox from './helpers/pipeline-oracle/debrid-bodies/torbox-http.js';
+import * as premiumize from './helpers/pipeline-oracle/debrid-bodies/premiumize-http.js';
 import type { AccountStatus, DebridAdapter } from '../types/domain.js';
 
 const originalPauseAt = config.debrid.autoFetchPauseAt;
@@ -101,10 +102,9 @@ test('occupancy sem medição válida permanece fail-open', async () => {
   assert.deepEqual(accountGate.accountGateSnapshot().accounts, [], 'sem active não inventa decisão');
 });
 
-test('registry liga occupancy só no TorBox; Premiumize fica fora do patch', () => {
-  const tb = debrid.BY_ID.get('torbox') as DebridAdapter;
-  const pm = debrid.BY_ID.get('premiumize') as DebridAdapter;
-  assert.equal(typeof tb.occupancy, 'function');
+test('corpos HTTP ligam occupancy só no TorBox; Premiumize fica fora do patch', () => {
+  const pm = premiumize as unknown as DebridAdapter;
+  assert.equal(typeof torbox.occupancy, 'function');
   assert.equal(pm.occupancy, undefined);
 });
 
