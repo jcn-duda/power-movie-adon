@@ -126,7 +126,12 @@ fn build_vacatorrent() -> SiteNetworkConfig {
 fn build_redetorrent() -> SiteNetworkConfig {
     SiteNetworkConfig {
         site_id: "redetorrent-cardigann".into(),
-        candidate_hosts: strings(&["redetorrent.xyz", "redetorrent.com"]),
+        // `redetorrent.com` saiu (2026-12-13): responde 301 para
+        // `redestorrents.com`, OUTRO site (tema Bootstrap, URL
+        // `/<slug>-torrent-…-download/`, magnet no HTML) que o parser daqui não
+        // lê. Como candidato, o failover só gastava tentativa e logava
+        // `blocked_host` sempre que o `.xyz` piscava (cooldown do Flare).
+        candidate_hosts: strings(&["redetorrent.xyz"]),
         protector_suffixes: protector_suffixes(&["systemads.free.nf"]),
         assert_only_suffixes: Vec::new(),
         timeout_ms: 15_000,

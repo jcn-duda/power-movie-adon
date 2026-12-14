@@ -66,6 +66,20 @@ fn registry_tem_dominio_vivo_dos_profiles_ts() {
     }
 }
 
+/// `redetorrent.com` → 301 → `redestorrents.com` é OUTRO site (2026-12-13):
+/// nem o domínio antigo nem o destino podem ser candidatos do redetorrent,
+/// senão o failover elege uma página que o parser não lê.
+#[test]
+fn redetorrent_sem_dominio_que_redireciona_para_outro_site() {
+    let cfg = site_network_config("redetorrent-cardigann").expect("site no registry");
+    for host in ["redetorrent.com", "redestorrents.com"] {
+        assert!(
+            !cfg.candidate_hosts.iter().any(|h| h == host),
+            "redetorrent não pode ter {host} como candidato"
+        );
+    }
+}
+
 /// `mico` tem ritmo próprio e gap mínimo configurado.
 #[test]
 fn mico_own_pace() {
