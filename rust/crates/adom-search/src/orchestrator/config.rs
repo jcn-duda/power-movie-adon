@@ -190,6 +190,8 @@ pub struct DebridContext {
     /// Preferências do usuário que o Chupim precisa (`dubbedOnly` e teto por
     /// qualidade), já normalizadas — viajam no `autofetch_batch`.
     pub autofetch_policy: Value,
+    /// `ab=0` na URL: sem lote do Chupim (TS: `opts().autoFetchBr`); ausente = operador.
+    pub autofetch_opt_out: bool,
 }
 
 impl DebridContext {

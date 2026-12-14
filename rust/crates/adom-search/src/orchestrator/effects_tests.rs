@@ -25,6 +25,7 @@ fn ctx<'a>(work: &'a WorkHint, adapter: &'a str, key: &'a str) -> EffectContext<
         known: true,
         work: Some(work),
         policy: &Value::Null,
+        autofetch_opt_out: false,
     }
 }
 
@@ -227,6 +228,24 @@ fn autofetch_batch_vazio_ou_sem_conta_nao_sai() {
     assert!(autofetch_batch(&vazio, &ctx(&work, "alldebrid", "chave")).is_none());
     assert!(autofetch_batch(&seeds(), &ctx(&work, "", "chave")).is_none());
     assert!(autofetch_batch(&seeds(), &ctx(&work, "alldebrid", "")).is_none());
+}
+
+/// `ab=0` na URL: o usuário desligou o download automático. O TS não chamava
+/// o Chupim (`autoFetchCandidates` lia `opts().autoFetchBr`); o porte emitia o
+/// lote mesmo assim e o worker baixava na conta dele (medido em 2026-12-14:
+/// 19 downloads na Premiumize numa rajada com `ab=0`). A auditoria de dublagem
+/// não baixa nada e continua.
+#[test]
+fn usuario_que_desligou_o_download_automatico_nao_gera_lote() {
+    let work = work();
+    let mut contexto = ctx(&work, "premiumize", "chave");
+    contexto.autofetch_opt_out = true;
+    let effects = build_effects(&seeds(), &contexto);
+    assert!(kind(&effects, "autofetch_batch").is_none(), "lote com ab=0");
+    assert!(
+        kind(&effects, "dub_audit").is_some(),
+        "a auditoria não depende do ab"
+    );
 }
 
 #[test]

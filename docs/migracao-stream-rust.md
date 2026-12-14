@@ -61,6 +61,11 @@ config e o resto, em boa parte, pontes `*-native.ts` e schemas da config ao vivo
   sob rajada e o trabalho caía no Node sem executor (53 perdidos em 90 min;
   agora 1024), e o dreno da fila não reservava o teto da obra nem gravava o
   registro `autofetch:v3:o:` e a meta do marker (`enqueue_drain_obra.rs`).
+  A revalidação achou um terceiro: o `ab=0` da URL (download automático
+  desligado pelo usuário) não chegava ao lote — 19 downloads na Premiumize
+  numa rajada com `ab=0`; o TS não chamava o Chupim. O lote agora só sai sem
+  o opt-out explícito (`EffectContext::autofetch_opt_out`). O prefetch do
+  próximo episódio (`DEBRID_PREFETCH_NEXT_EP` no TS) nunca foi portado.
   As duas divergências antigas da Leva C1 (fill no RD e `readded`) já
   estavam fechadas desde `2a5ea72b` (2026-10-29);
 - o oráculo dos goldens é a tag `oraculo-esm` desde 2026-12-09 (o branch `esm`

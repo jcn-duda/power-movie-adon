@@ -44,7 +44,7 @@ pub fn options() -> Value {
         "debridApiKey": "chave-teste",
         "debridCachedOnly": false,
         "showUncachedBr": true,
-        "autoFetchBr": false,
+        "autoFetchBr": true,
         "streamNameStyle": "compact",
         "streamNameShowSource": true,
     })

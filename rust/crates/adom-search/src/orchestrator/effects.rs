@@ -53,6 +53,8 @@ pub struct EffectContext<'a> {
     pub work: Option<&'a WorkHint>,
     /// [`autofetch_policy`] da busca (`Null` = sem preferência medida).
     pub policy: &'a Value,
+    /// O usuário desligou o download automático: o lote não sai.
+    pub autofetch_opt_out: bool,
 }
 
 /// O que o Chupim precisa da config do usuário: `dubbedOnly` (o pool `seeds`
@@ -213,7 +215,11 @@ pub fn season_key(
 pub fn autofetch_batch(seeds: &EffectSeeds, ctx: &EffectContext<'_>) -> Option<EffectEntry> {
     // Sem adaptador/conta o Node não teria como enfileirar; com o lote vazio
     // (busca sem stream com hash) também não há o que selecionar.
-    if seeds.autofetch.is_empty() || ctx.adapter_id.is_empty() || ctx.api_key.is_empty() {
+    if seeds.autofetch.is_empty()
+        || ctx.autofetch_opt_out
+        || ctx.adapter_id.is_empty()
+        || ctx.api_key.is_empty()
+    {
         return None;
     }
     let items: Vec<Value> = seeds.autofetch.iter().map(item_json).collect();

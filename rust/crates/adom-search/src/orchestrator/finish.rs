@@ -348,6 +348,8 @@ impl Orchestrator {
                 &input.options,
                 &self.config.build,
             )),
+            autofetch_opt_out: input.options.get("autoFetchBr").and_then(Value::as_bool)
+                == Some(false),
         }
     }
 

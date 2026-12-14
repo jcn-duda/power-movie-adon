@@ -157,6 +157,7 @@ pub(super) fn finish_value(
             known: debrid_known,
             work: built.work_hint.as_ref(),
             policy: &debrid.autofetch_policy,
+            autofetch_opt_out: debrid.autofetch_opt_out,
         };
         super::effects::build_effects(&built.effect_seeds, &effect_ctx)
     } else {
