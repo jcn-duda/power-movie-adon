@@ -81,3 +81,15 @@ export const bludv = () => ({
   concurrency: num(process.env.BLUDV_CONCURRENCY, 6),
   timeout: num(process.env.BLUDV_TIMEOUT_MS, 8000),
 });
+
+export const nzbgeek = () => ({
+  enabled: String(process.env.NZBGEEK_ENABLED || 'false') === 'true',
+  apiKey: String(process.env.NZBGEEK_API_KEY || '').trim(),
+  url: (process.env.NZBGEEK_URL || 'https://api.nzbgeek.info/api').replace(/\/$/, ''),
+  timeout: Math.max(1, num(process.env.NZBGEEK_TIMEOUT_MS, 3000)),
+  maxResults: Math.max(1, Math.trunc(num(process.env.NZBGEEK_MAX_RESULTS, 3))),
+  dailyLimit: Math.max(0, Math.trunc(num(process.env.NZBGEEK_DAILY_LIMIT, 100))),
+  breakerFailures: Math.max(1, Math.trunc(num(process.env.NZBGEEK_BREAKER_FAILURES, 3))),
+  breakerCooldown: Math.max(0, num(process.env.NZBGEEK_BREAKER_COOLDOWN_MS, 5 * 60_000)),
+  rawTtl: Math.max(0, Math.trunc(num(process.env.NZBGEEK_RAW_TTL, 6 * 3600))),
+});

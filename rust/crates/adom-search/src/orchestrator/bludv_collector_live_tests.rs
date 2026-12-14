@@ -191,6 +191,7 @@ fn job(names: &[&str], dubbed_only: bool) -> CollectJob {
         jackett_indexers: Vec::new(),
         dubbed_only,
         mico_default: false,
+        debrid_service: String::new(),
     }
 }
 

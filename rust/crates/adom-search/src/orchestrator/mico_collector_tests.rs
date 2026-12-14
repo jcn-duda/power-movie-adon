@@ -28,6 +28,7 @@ fn base_job() -> CollectJob {
         jackett_indexers: Vec::new(),
         dubbed_only: false,
         mico_default: true,
+        debrid_service: String::new(),
     }
 }
 
@@ -143,6 +144,7 @@ async fn fora_da_selecao_nao_consulta() {
     let job = CollectJob {
         jackett_indexers: vec!["yts".into()],
         mico_default: false,
+        debrid_service: String::new(),
         ..base_job()
     };
     assert!(!job.wants("mico"));

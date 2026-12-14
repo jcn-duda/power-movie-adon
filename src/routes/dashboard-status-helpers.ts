@@ -90,3 +90,13 @@ export function jackettServiceFlag(indexers: readonly { virtual?: boolean }[] & 
   // O card virtual do Mico não prova que o Jackett tem indexer.
   return indexers.some((item) => !item?.virtual);
 }
+
+export function nzbgeekBlock(services: AppServices) {
+  const nzb = services.config.nzbgeek;
+  return {
+    enabled: Boolean(nzb?.enabled),
+    configured: Boolean(nzb?.enabled && nzb?.apiKey),
+    dailyLimit: nzb?.dailyLimit ?? 100,
+    maxResults: nzb?.maxResults ?? 3,
+  };
+}

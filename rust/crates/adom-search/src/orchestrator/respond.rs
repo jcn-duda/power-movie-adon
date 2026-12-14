@@ -108,6 +108,7 @@ pub(super) fn entry_streams(entry: &StreamsEntry, req: &StreamRequest) -> Vec<St
             multi_work_admitted: false,
             p2p: false,
             multi_work: false,
+            nzb_id: None,
         })
         .collect();
     apply_notice_origin(&built, req.origin.as_deref(), &req.prefix())
@@ -127,6 +128,7 @@ pub(super) fn notice_streams(req: &StreamRequest, text: &str) -> Vec<StreamItem>
         multi_work_admitted: false,
         p2p: false,
         multi_work: false,
+        nzb_id: None,
     }];
     apply_notice_origin(&built, req.origin.as_deref(), &req.prefix())
 }

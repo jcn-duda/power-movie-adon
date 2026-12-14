@@ -225,6 +225,7 @@ function makePublicHandlers(services: AppServices) {
       debridApiKey: '',
       services: services.debrid.SERVICES,
       addonName: services.config.addonName,
+      nzbgeekAvailable: Boolean(services.config.nzbgeek.enabled && services.config.nzbgeek.apiKey),
       indexerTestEnabled: Boolean(services.config.jackett.testToken),
       sealKeyEnabled: services.secretBox.enabled(),
     });

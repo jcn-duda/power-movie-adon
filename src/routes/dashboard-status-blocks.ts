@@ -1,6 +1,6 @@
 import type { AppServices } from './types.js';
 import { brCoverageStatus } from '../utils/br-coverage-native.js';
-import { releaseIndexStatus, jackettServiceFlag, panelMetrics, searchFirstBlock, type MetricSnapshot } from './dashboard-status-helpers.js';
+import { releaseIndexStatus, jackettServiceFlag, nzbgeekBlock, panelMetrics, searchFirstBlock, type MetricSnapshot } from './dashboard-status-helpers.js';
 import { pullNativeMetrics, type NativeMetrics } from '../utils/native-metrics.js';
 import { crawlBlock } from './dashboard-crawl-block.js';
 // Bloco `harvest`: extraído pela catraca de 400 linhas e porque a fonte mudou
@@ -394,6 +394,7 @@ export async function computeStatusPayload(
       isAutoFetchPauseAtOverridden: afSnap.overriddenKeys.includes('autoFetchPauseAt'),
     };
   }
+  if (isReq('nzbgeek')) out.nzbgeek = nzbgeekBlock(services);
 
   return { ok: true, data: out };
 }

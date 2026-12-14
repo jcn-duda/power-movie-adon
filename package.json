@@ -163,6 +163,7 @@
     "test/cache-idx-owner.test.js",
     "test/cache-keys-debrid-owned.test.js",
     "test/cache-namespaces.test.js",
+    "test/nzbgeek-config.test.js",
     "test/cache-sqlite.test.js",
     "test/cache-usage.test.js",
     "test/cache.test.js",

@@ -101,8 +101,9 @@ function defaultProviders(): string[] {
   // Demo fica isolado (sem rede). Torrentio pode ser a fonte única quando o
   // operador escolhe isso explicitamente; nas demais fontes reais entra junto.
   if (base.includes('demo')) return ['demo'];
-  const hasKnownSearchProvider = base.some((name) => ['jackett', 'prowlarr', 'torrentio'].includes(name));
+  const hasKnownSearchProvider = base.some((name) => ['jackett', 'prowlarr', 'torrentio', 'nzbgeek'].includes(name));
   if (config.torrentio.enabled && config.torrentio.defaultOn && hasKnownSearchProvider && !base.includes('torrentio')) base.push('torrentio');
+  if (config.nzbgeek.enabled && Boolean(config.nzbgeek.apiKey) && hasKnownSearchProvider && !base.includes('nzbgeek')) base.push('nzbgeek');
   return base.length ? base : ['demo'];
 }
 

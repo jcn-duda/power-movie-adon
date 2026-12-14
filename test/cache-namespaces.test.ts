@@ -122,8 +122,8 @@ test('cotas: split RD (rdc ledger, rdq fila) preserva a folga do UNIVERSO sob o 
     // escritor no Node); tmdb/tmdbc/meta (500×3) saíram no passo 4 do corte do
     // fallback.
     // Mexeu em cota de namespace que ainda tem leitor/escritor no Node,
-    // reconta aqui.
-    assert.equal(somaUniverso, 870);
+    // reconta aqui (+ navail 500, nzbdl 500, nzbf 200 = 2070).
+    assert.equal(somaUniverso, 2070);
     assert.ok(
       somaUniverso < cache.MAX_ENTRIES,
       `soma do universo (${somaUniverso}, ${noL1.length} namespaces no L1 + __default) < teto (${cache.MAX_ENTRIES})`,

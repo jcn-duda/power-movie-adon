@@ -75,6 +75,8 @@ pub mod play;
 /// Prova de áudio no play (`assertDubbedFiles`) compartilhada pelos adaptadores.
 pub mod play_audit;
 pub mod premiumize;
+/// Play Usenet (NZB) no Premiumize.
+pub mod premiumize_usenet;
 /// Lista de arquivos (`fsz`) dos itens em cache pedidos pelo build.
 pub(crate) mod premiumize_files;
 /// Varredura de transferências mortas ou paradas do Premiumize (porte de
@@ -86,6 +88,7 @@ pub mod realdebrid_autofetch;
 pub mod resolve_effects;
 pub mod store;
 pub mod torbox;
+pub mod torbox_usenet;
 pub mod verdict;
 
 pub use autofetch_ports::{

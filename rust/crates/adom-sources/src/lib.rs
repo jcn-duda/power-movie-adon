@@ -85,6 +85,7 @@ mod config;
 mod http;
 pub mod jackett;
 pub mod mico;
+pub mod nzbgeek;
 pub mod prowlarr;
 mod redact;
 mod sources;
@@ -112,6 +113,11 @@ pub use jackett::{
 pub use mico::{
     fetch_streams, MicoClient, MicoConfig, MicoMediaType, MicoOutcome, MicoRawItem, MicoSearchArgs,
     MicoSearchOptions, MICO_DEFAULT_URL, MICO_ID,
+};
+pub use nzbgeek::{
+    extract_nzb_guid, is_valid_nzb_guid, NzbDownloadError, NzbgeekClient, NzbgeekConfig,
+    NzbgeekMediaType, NzbgeekOutcome, NzbgeekRawItem, NzbgeekSearchArgs, NZBGEEK_DEFAULT_URL,
+    NZBGEEK_ID,
 };
 pub use prowlarr::{
     ProwlarrClient, ProwlarrConfig, ProwlarrOutcome, ProwlarrRawItem, PROWLARR_DEFAULT_URL,

@@ -46,13 +46,25 @@ function isIdList(value: any): boolean {
   return true;
 }
 
+function updateNzbgeekAvailability(): void {
+  const el = state.el;
+  if (!el.nzbgeekToggle || !el.nzbgeekNote) return;
+  const ds = el.debridService?.value || '';
+  const ok = ds === 'torbox' || ds === 'premiumize';
+  el.nzbgeekToggle.disabled = !ok;
+  el.nzbgeekNote.textContent = ok
+    ? 'Streams Usenet via NZBGeek (TorBox/Premiumize) — amplia cobertura global sem afetar vagas BR.'
+    : 'Disponível apenas com TorBox ou Premiumize.';
+}
+
 export function apply(incoming: any): void {
   const el = state.el;
   if (incoming.providers && incoming.providers.length) {
-    // 'torrentio' vira toggle; o resto é a base. Ordem e demais fontes
+    // 'torrentio' e 'nzbgeek' viram toggles; o resto é a base. Ordem e demais fontes
     // (jackett/prowlarr/demo) vêm do link salvo ou dos defaults, intactas.
-    state.providerBase = incoming.providers.filter((name: string) => name !== 'torrentio');
+    state.providerBase = incoming.providers.filter((name: string) => name !== 'torrentio' && name !== 'nzbgeek');
     state.torrentioOn = incoming.providers.indexOf('torrentio') !== -1;
+    state.nzbgeekOn = incoming.providers.indexOf('nzbgeek') !== -1;
   }
   // Instância em modo demo mantém o pool isolado (sem rede): o toggle não é
   // oferecido e nada de torrentio é adicionado por engano.
@@ -60,6 +72,13 @@ export function apply(incoming: any): void {
   el.torrentioRow.hidden = !offerTorrentio;
   if (!offerTorrentio) state.torrentioOn = false;
   setOn(el.torrentioToggle, state.torrentioOn);
+  const nzbAvail = Boolean(state.instanceDefaults?.nzbgeekAvailable);
+  if (el.nzbgeekRow) {
+    el.nzbgeekRow.hidden = !offerTorrentio || !nzbAvail;
+    if (el.nzbgeekRow.hidden) state.nzbgeekOn = false;
+    setOn(el.nzbgeekToggle, state.nzbgeekOn);
+    updateNzbgeekAvailability();
+  }
   setChips(el.qualities, incoming.qualities || []);
   setOn(el.brFirst, incoming.brFirst == null ? true : incoming.brFirst);
   const selectedJackett = isIdList(incoming.jackettIndexers)
@@ -208,12 +227,25 @@ function wireEvents(): void {
       render();
     });
   }
+  if (el.nzbgeekToggle) {
+    el.nzbgeekToggle.addEventListener('click', () => {
+      if (el.nzbgeekToggle.disabled) return;
+      setOn(el.nzbgeekToggle, !isOn(el.nzbgeekToggle));
+      state.nzbgeekOn = isOn(el.nzbgeekToggle);
+      setPresetChoice('custom');
+      render();
+    });
+  }
 
   [el.brSlots, el.maxResults, el.maxPerQuality, el.maxPerIndexer, el.minSeeders, el.maxSizeGb].forEach((r: any) => {
     r.addEventListener('input', () => { setPresetChoice('custom'); render(); });
   });
 
-  el.debridService.addEventListener('change', () => { setPresetChoice('custom'); render(); });
+  el.debridService.addEventListener('change', () => {
+    updateNzbgeekAvailability();
+    setPresetChoice('custom');
+    render();
+  });
   if (el.streamNameStyle) el.streamNameStyle.addEventListener('change', () => { setPresetChoice('custom'); render(); });
   if (el.streamNameShowSource) el.streamNameShowSource.addEventListener('change', () => { setPresetChoice('custom'); render(); });
   el.debridApiKey.addEventListener('input', () => {

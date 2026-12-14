@@ -14,6 +14,7 @@ export function bindElements(): void {
     qualities: $('qualities'),
     brFirst: $('brFirst'),
     torrentioToggle: $('torrentioToggle'), torrentioRow: $('torrentioRow'),
+    nzbgeekToggle: $('nzbgeekToggle'), nzbgeekRow: $('nzbgeekRow'), nzbgeekNote: $('nzbgeekNote'),
     jackettIndexers: $('jackettIndexers'), indexerPriorityOrder: $('indexerPriorityOrder'),
     brSlots: $('brSlots'), outBr: $('outBr'),
     maxResults: $('maxResults'), outMax: $('outMax'),

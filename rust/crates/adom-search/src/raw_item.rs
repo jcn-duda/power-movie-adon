@@ -72,11 +72,17 @@ pub struct RawItem {
     pub shared_by_other_works: bool,
     /// Pack multiobra ADMITIDO (opt-in TMDB) — refeito a cada build.
     pub multi_work_admitted: bool,
+    /// Identificador NZB (guid de 32-hex) para a faixa paralela Usenet.
+    pub nzb_id: Option<String>,
     /// Campos públicos preservados que o build não lê.
     pub extra: Map<String, Value>,
 }
 
 impl RawItem {
+    pub fn is_nzb(&self) -> bool {
+        self.nzb_id.as_deref().is_some_and(|id| !id.is_empty())
+    }
+
     /// `item.title || item.Title || ''`.
     pub fn title_text(&self) -> &str {
         self.title
@@ -217,6 +223,7 @@ pub fn raw_item_from_value(v: &Value) -> RawItem {
         magnet: str_of(&["magnet"]),
         magnet_uri: str_of(&["magnetUri", "magnet_uri"]),
         guid: str_of(&["guid"]),
+        nzb_id: str_of(&["nzbId", "nzb_id"]),
         info_hash: str_of(&["infoHash", "info_hash"]),
         published_at: f64_of(&["publishedAt", "PublishDate", "published_at"]),
         seeders: f64_of(&["seeders"]),

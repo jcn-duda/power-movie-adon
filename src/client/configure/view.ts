@@ -35,6 +35,8 @@ export function hasSearchBase(): boolean {
 export function providerChoice(): string {
   const list = state.providerBase.slice();
   if (state.torrentioOn && hasSearchBase()) list.push('torrentio');
+  const ds = state.el?.debridService?.value || '';
+  if (state.nzbgeekOn && hasSearchBase() && (ds === 'torbox' || ds === 'premiumize')) list.push('nzbgeek');
   if (!list.length) list.push('jackett');
   return list.join(',');
 }

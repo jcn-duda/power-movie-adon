@@ -38,6 +38,7 @@ mod rd_warmer;
 mod resolve_bridge;
 mod resolve_hint;
 mod resolve_native;
+mod resolve_nzb;
 mod store_admin;
 mod stream;
 mod tail_effects;

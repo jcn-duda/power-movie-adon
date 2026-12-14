@@ -210,6 +210,7 @@ fn plan_jobs_carrega_providers_ji_e_dubbed_da_request() {
         jackett_indexers: vec!["yts".into(), "br".into(), "mico".into()],
         dubbed_only: true,
         mico_default: false,
+        debrid_service: String::new(),
     };
     let jobs = plan_jobs(
         &config,
@@ -297,6 +298,7 @@ fn sweep_job_carrega_a_selecao_da_request() {
         jackett_indexers: vec!["yts".into()],
         dubbed_only: true,
         mico_default: true,
+        debrid_service: String::new(),
     };
     let job =
         sweep_job(&config, &meta, "movie", None, 1_700_000_000_000, &selection).expect("sweep");

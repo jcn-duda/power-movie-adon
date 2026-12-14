@@ -30,6 +30,7 @@ use crate::config::Config;
 use crate::play_effects_native::{self, PlayEffects};
 use crate::resolve_bridge::PlayBridge;
 use crate::resolve_native::{self, NativeContext, PlayResolver};
+use crate::resolve_nzb;
 use crate::stream;
 
 pub type ProxyClient = Client<HttpConnector, Body>;
@@ -277,6 +278,11 @@ async fn dispatch(State(state): State<AppState>, req: Request<Body>) -> Response
     // `/resolve` é nativo SEMPRE (fase C do F4.7): HMAC + adaptador AQUI, sem
     // flag. Erro do adaptador vira o status/texto do Node — não cai no proxy
     // (segundo upload mascararia o 502 do AllDebrid, por exemplo).
+    if resolve_nzb::is_native_resolve_nzb(req.method(), req.uri().path()) {
+        let path = req.uri().path().to_string();
+        let query = req.uri().query().map(str::to_string);
+        return resolve_nzb::handle(&path, query.as_deref(), &state.resolve_secret).await;
+    }
     if resolve_native::is_native_resolve(req.method(), req.uri().path()) {
         let ctx = NativeContext {
             resolve_secret: state.resolve_secret.clone(),

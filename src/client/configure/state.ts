@@ -16,6 +16,7 @@ export interface ConfigureState {
   sealedKey: string;
   providerBase: string[];
   torrentioOn: boolean;
+  nzbgeekOn: boolean;
   // Token descarta resposta atrasada do selo; timer é o debounce da digitação.
   sealToken: number;
   sealTimer: number | null;
@@ -31,6 +32,7 @@ export const state: ConfigureState = {
   sealedKey: '',
   providerBase: ['jackett'],
   torrentioOn: false,
+  nzbgeekOn: false,
   sealToken: 0,
   sealTimer: null,
   indexerStatusPollInFlight: false,
@@ -46,6 +48,7 @@ export function resetConfigureState(): void {
   state.sealedKey = '';
   state.providerBase = ['jackett'];
   state.torrentioOn = false;
+  state.nzbgeekOn = false;
   state.sealToken = 0;
   state.sealTimer = null;
   state.indexerStatusPollInFlight = false;

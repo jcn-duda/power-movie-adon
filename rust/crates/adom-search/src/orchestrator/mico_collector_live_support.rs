@@ -135,6 +135,7 @@ pub fn job_at(deadline_at: i64) -> CollectJob {
         jackett_indexers: Vec::new(),
         dubbed_only: false,
         mico_default: true,
+        debrid_service: String::new(),
     }
 }
 

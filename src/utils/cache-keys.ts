@@ -71,6 +71,9 @@ const NAMESPACE_VERSIONS = Object.freeze({
   autofetch: 'v3',
   raw: 'v1',
   davail: 'v1',
+  navail: 'v1',
+  nzbdl: 'v1',
+  nzbf: 'v1',
   mag: 'v1',
   // Metadados agregados do banco de magnets (contagens por adapter persistidas O(1))
   mag_meta: 'v1',

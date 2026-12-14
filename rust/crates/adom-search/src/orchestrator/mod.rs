@@ -96,6 +96,7 @@ mod fence_tests;
 // como API do crate. O comando do gate é sem `--features`.
 #[doc(hidden)]
 pub mod frozen_gate;
+mod nzbgeek_collector;
 mod torrentio_collector;
 mod trace;
 
@@ -161,6 +162,7 @@ pub use sources_rust::try_native_collectors_with_bludv_store;
 pub use tail::{
     EffectsBatch, IndexBatch, NodeTailEffects, NoopTailEffects, TailEffects, TailJob, TailPlan,
 };
+pub use nzbgeek_collector::{try_nzbgeek_collector_from_env, NzbgeekCollector};
 pub use torrentio_collector::{try_torrentio_collector_from_env, TorrentioCollector};
 pub use trace::{new_trace, TraceInput, TraceRecord, TraceResponseFacts};
 

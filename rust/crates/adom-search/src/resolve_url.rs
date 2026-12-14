@@ -73,6 +73,33 @@ impl ResolveSigner {
         url
     }
 
+    /// URL relativa do `/resolve-nzb` com prefixo distinto (`nzb:`) no HMAC
+    /// para não colidir com `/resolve`.
+    pub fn nzb_url(&self, guid: &str, dubbed: bool) -> String {
+        let guid = guid.trim().to_ascii_lowercase();
+        let ep = match (self.season, self.episode) {
+            (Some(season), Some(episode)) => format!("?s={season}&e={episode}"),
+            _ => String::new(),
+        };
+        let hint = self.hint_json(dubbed, false);
+        let payload_id = format!("nzb:{guid}");
+        let sig = adom_core::sign_resolve(&payload_id, &ep, &hint, &self.secret);
+        let mut url = String::new();
+        url.push_str(&self.prefix);
+        url.push_str("/resolve-nzb/");
+        url.push_str(&guid);
+        url.push_str(&ep);
+        url.push(if ep.is_empty() { '?' } else { '&' });
+        if !hint.is_empty() {
+            url.push_str("w=");
+            url.push_str(&encode_uri_component(&hint));
+            url.push('&');
+        }
+        url.push_str("sig=");
+        url.push_str(&sig);
+        url
+    }
+
     /// Dica assinada. Vazia = sem dica (`''` no TS): obra desconhecida, sem
     /// dublado e sem pack — o payload do HMAC fica só `hash + ep`.
     fn hint_json(&self, dubbed: bool, multi_work: bool) -> String {
@@ -222,6 +249,46 @@ pub fn parse_resolve_path(path: &str) -> Option<(Option<String>, String)> {
     }
 }
 
+/// Path puro (sem query): `/resolve-nzb/<guid>` ou `/<config>/resolve-nzb/<guid>`.
+pub fn parse_resolve_nzb_path(path: &str) -> Option<(Option<String>, String)> {
+    if path.contains('?') || path.contains('#') || !path.starts_with('/') {
+        return None;
+    }
+    let mut raw: Vec<&str> = Vec::new();
+    for segment in path[1..].split('/') {
+        if segment.is_empty() {
+            return None;
+        }
+        raw.push(segment);
+    }
+    match raw.as_slice() {
+        ["resolve-nzb", guid] if !guid.is_empty() => Some((None, (*guid).to_string())),
+        [config, "resolve-nzb", guid] if !guid.is_empty() && is_resolve_config_segment(config) => {
+            Some((Some((*config).to_string()), (*guid).to_string()))
+        }
+        _ => None,
+    }
+}
+
+/// Verifica assinatura HMAC da rota `/resolve-nzb` (prefixo `nzb:`).
+pub fn verify_resolve_nzb(play: &ResolvePlay, secret: &str) -> ResolveVerify {
+    if !adom_sources::is_valid_nzb_guid(&play.info_hash) {
+        return ResolveVerify::InvalidHash;
+    }
+    if secret.is_empty() {
+        return ResolveVerify::Unsigned;
+    }
+    let Some(sig) = play.sig.as_deref().filter(|s| !s.is_empty()) else {
+        return ResolveVerify::Forbidden;
+    };
+    let payload_id = format!("nzb:{}", play.info_hash);
+    if adom_core::verify_resolve(&payload_id, &play.ep, Some(sig), &play.hint, secret) {
+        ResolveVerify::Ok
+    } else {
+        ResolveVerify::Forbidden
+    }
+}
+
 fn is_resolve_config_segment(segment: &str) -> bool {
     // Mesmo teto/charset do `parse_stream_path` / `runtime.decode`.
     const MAX: usize = 8192;
@@ -242,6 +309,23 @@ pub fn resolve_play_from(path: &str, query: Option<&str>) -> Option<ResolvePlay>
     };
     Some(ResolvePlay {
         info_hash: hash_raw.to_ascii_lowercase(),
+        encoded,
+        ep,
+        hint,
+        sig,
+    })
+}
+
+/// Extrai `ResolvePlay` da rota `/resolve-nzb/<guid>`.
+pub fn resolve_nzb_from(path: &str, query: Option<&str>) -> Option<ResolvePlay> {
+    let (encoded, guid_raw) = parse_resolve_nzb_path(path)?;
+    let (s, e, hint, sig) = parse_resolve_query(query);
+    let ep = match (&s, &e) {
+        (Some(season), Some(episode)) => format!("?s={season}&e={episode}"),
+        _ => String::new(),
+    };
+    Some(ResolvePlay {
+        info_hash: guid_raw.to_ascii_lowercase(),
         encoded,
         ep,
         hint,

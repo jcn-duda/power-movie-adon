@@ -26,6 +26,7 @@ fn base_job() -> CollectJob {
         jackett_indexers: Vec::new(),
         dubbed_only: false,
         mico_default: false,
+        debrid_service: String::new(),
     }
 }
 
@@ -118,6 +119,7 @@ fn late_sweep_usa_ignore_breaker() {
         jackett_indexers: Vec::new(),
         dubbed_only: false,
         mico_default: false,
+        debrid_service: String::new(),
         scope: TaskScope::All,
         ..base_job()
     };

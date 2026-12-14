@@ -67,16 +67,24 @@ impl Orchestrator {
             .config
             .budgets
             .collection_budget(input.deadline_at, now_ms());
+        let mut selection = super::collect::RequestSelection::from_options(
+            &input.options,
+            self.config.mico_default,
+        );
+        if selection.debrid_service.is_empty() {
+            selection.debrid_service = self
+                .debrid_context(input, None)
+                .service
+                .trim()
+                .to_ascii_lowercase();
+        }
         let jobs = plan_jobs(
             &self.config,
             meta,
             &input.kind,
             input.encoded.as_deref(),
             input.deadline_at.unwrap_or(input.now_ms),
-            &super::collect::RequestSelection::from_options(
-                &input.options,
-                self.config.mico_default,
-            ),
+            &selection,
         );
         // Fonte da conta: SEMPRE a nativa. A tarefa é PRÓPRIA nos grupos não
         // prioritários: a primeira leitura custa ~100 ms e, dentro do

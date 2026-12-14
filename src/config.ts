@@ -13,7 +13,7 @@ import 'dotenv/config';
 
 import { server } from './config/server.js';
 import { jackett } from './config/jackett.js';
-import { prowlarr, torrentio, mico, bludv } from './config/providers.js';
+import { prowlarr, torrentio, mico, bludv, nzbgeek } from './config/providers.js';
 import { resolvers } from './config/resolvers.js';
 import { searchSettings, budgets, search } from './config/search.js';
 import { cacheBase, rawCache, cache, catalog, magnetBank } from './config/cache.js';
@@ -35,6 +35,7 @@ const config = {
   harvest: harvest(),
   prowlarr: prowlarr(),
   torrentio: torrentio(),
+  nzbgeek: nzbgeek(),
   mico: mico(),
   resolvers: resolvers(),
   bludv: bludv(),

@@ -17,6 +17,7 @@ use super::bludv_collector::try_bludv_collector_from_env_with_store;
 use super::collect::Collector;
 use super::jackett_collector::try_jackett_collector_from_env;
 use super::mico_collector::try_mico_collector_from_env;
+use super::nzbgeek_collector::try_nzbgeek_collector_from_env;
 use super::prowlarr_collector::try_prowlarr_collector_from_env;
 use super::torrentio_collector::try_torrentio_collector_from_env;
 
@@ -38,10 +39,13 @@ pub fn try_native_collectors_with_bludv_store(
     if let Some(collector) = try_torrentio_collector_from_env() {
         native.push(Arc::new(collector));
     }
-    if let Some(collector) = try_bludv_collector_from_env_with_store(raw_store) {
+    if let Some(collector) = try_bludv_collector_from_env_with_store(raw_store.clone()) {
         native.push(Arc::new(collector));
     }
     if let Some(collector) = try_mico_collector_from_env() {
+        native.push(Arc::new(collector));
+    }
+    if let Some(collector) = try_nzbgeek_collector_from_env(raw_store) {
         native.push(Arc::new(collector));
     }
     native

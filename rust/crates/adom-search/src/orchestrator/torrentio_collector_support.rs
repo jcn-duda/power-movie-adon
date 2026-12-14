@@ -45,6 +45,7 @@ pub fn base_job() -> CollectJob {
         jackett_indexers: Vec::new(),
         dubbed_only: false,
         mico_default: false,
+        debrid_service: String::new(),
     }
 }
 

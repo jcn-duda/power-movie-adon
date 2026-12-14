@@ -120,6 +120,8 @@ pub struct BuildOptions {
     pub foreign_magnet_min_works: i64,
     /// `config.audioAudit`: o `dn=` de cena EN anula a promessa de dublado.
     pub audio_audit: super::AudioAudit,
+    /// Teto de streams Usenet (NZBGeek) somados após o corte de torrents.
+    pub nzb_max_results: usize,
     /// Hashes que o debrid desta conta já provou tocáveis (inventário/alive).
     /// O Node usa isto como `instant` no sorteio; sem a lista, o desempate cai
     /// para seeders e troca itens do mesmo balde de qualidade. Vem do operador
@@ -165,6 +167,7 @@ impl Default for BuildOptions {
             title_precision_tail_cut: true,
             foreign_magnet_min_works: 2,
             audio_audit: super::AudioAudit::default(),
+            nzb_max_results: 3,
             instant_hashes: Vec::new(),
         }
     }
@@ -244,6 +247,8 @@ pub struct BuiltStream {
     /// entra na dica `p:1` do HMAC (o genérico basta; a admissão não é
     /// pré-requisito), desde que exista dica de obra.
     pub multi_work: bool,
+    /// Identificador NZB (guid) para a rota `/resolve-nzb/<guid>`.
+    pub nzb_id: Option<String>,
 }
 
 /// Resultado do build: a lista, o estado do debrid e o funil observacional.

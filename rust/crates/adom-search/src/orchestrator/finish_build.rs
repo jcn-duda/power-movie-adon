@@ -56,6 +56,32 @@ pub(super) fn finish_value(
     let unusable = built.debrid_unusable;
     let mut materialized: Vec<_> = Vec::with_capacity(built.streams.len());
     for mut stream in built.streams.drain(..) {
+        if let Some(guid) = stream.nzb_id.clone() {
+            if !debrid.is_active()
+                || !matches!(debrid.service.as_str(), "torbox" | "premiumize")
+                || signer.secret.is_empty()
+            {
+                continue;
+            }
+            let url = signer.nzb_url(&guid, stream.dubbed);
+            stream.item.url = Some(url);
+            stream.item.info_hash = None;
+            stream.item.sources = None;
+            let tag = if stream.cached {
+                format!("[{short} usenet⚡]")
+            } else {
+                format!("[{short} usenet]")
+            };
+            if let Some(name) = stream.item.name.clone() {
+                stream.item.name = Some(if name.contains("[P2P]") {
+                    name.replace("[P2P]", &tag)
+                } else {
+                    format!("{tag} {name}")
+                });
+            }
+            materialized.push(stream);
+            continue;
+        }
         let hash = stream.info_hash.clone().filter(|h| !h.is_empty());
         let disposition = play_disposition(&PlayFacts {
             has_info_hash: hash.is_some(),

@@ -364,6 +364,7 @@ pub fn finalize_streams(
                 .and_then(|value| value.as_bool())
                 .unwrap_or(false),
             multi_work: s.multi_work.unwrap_or(false),
+            nzb_id: None,
         })
         .collect();
     if opts.notice_stream && built.is_empty() {
@@ -382,6 +383,7 @@ pub fn finalize_streams(
                 multi_work_admitted: false,
                 p2p: false,
                 multi_work: false,
+                nzb_id: None,
             });
         }
     }

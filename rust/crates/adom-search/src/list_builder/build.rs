@@ -66,10 +66,12 @@ pub fn build_stream_list(
     display: &StreamDisplayConfig,
 ) -> BuiltList {
     let mut out = BuiltList::default();
-    out.count("raw", raw_input.len());
+    let (nzb_raw, torrent_raw): (Vec<RawItem>, Vec<RawItem>) =
+        raw_input.iter().cloned().partition(|item| item.is_nzb());
+    out.count("raw", torrent_raw.len());
 
     // 1. Entidades HTML saem AQUI, onde todas as origens já se juntaram.
-    let mut raw: Vec<RawItem> = raw_input
+    let mut raw: Vec<RawItem> = torrent_raw
         .iter()
         .map(|item| {
             let title = item.title_text();
@@ -382,12 +384,22 @@ pub fn build_stream_list(
         })
         .filter_map(|s| s.info_hash.clone().filter(|hash| !hash.is_empty()))
         .collect();
-    let built = finalize_streams(streams, ctx, opts, debrid, &mut out);
+    let mut built = finalize_streams(streams, ctx, opts, debrid, &mut out);
     out.fallback = built
         .iter()
         .filter(|stream| !stream.notice)
         .filter_map(|stream| stream.info_hash.as_deref())
         .any(|hash| fallback_hashes.contains(hash));
+    let nzb_built = super::nzb_lane::build_nzb_streams(&nzb_raw, ctx, opts, display);
+    if !nzb_raw.is_empty() {
+        eprintln!("[nzb] build_nzb_streams: raw={} built={}", nzb_raw.len(), nzb_built.len());
+    }
+    if !nzb_built.is_empty() {
+        if built.len() == 1 && built[0].notice {
+            built.clear();
+        }
+        built.extend(nzb_built);
+    }
     out.streams = built;
     out.work_hint = work_hint;
     out

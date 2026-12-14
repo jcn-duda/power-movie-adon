@@ -956,6 +956,20 @@ Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
 - Sem ⚡ ou sem dublado na 1ª resposta costuma ser config/prazo
   (`DEBRID_SHOW_UNCACHED_BR`, bloco `searchFirst` do painel), não matching.
 
+## Faixa Usenet (NZBGeek via TorBox + Premiumize)
+
+- **Fora do pipeline de infoHash**: itens `nzb` (`RawItem::nzb_id`) são separados
+  no início de `build_stream_list` (`list_builder/nzb_lane.rs`), não passam por
+  dedupe-por-hash, `davail`, `magnetdb`, autofetch, `idx` nem reserva de vagas
+  BR (`limit_reserving_br`), sendo somados depois com teto `NZBGEEK_MAX_RESULTS`.
+- **Chave do operador nunca sai**: `NZBGEEK_API_KEY` fica só no `.env` e é
+  usada exclusivamente em `adom-sources::nzbgeek` (`t=movie`/`tvsearch` e
+  `t=get&id=<guid>`). O link Newznab nunca vai para stream, cache ou debrid:
+  `/resolve-nzb/<guid>` (`adom-server/src/resolve_nzb.rs`, HMAC com prefixo
+  `nzb:`) baixa o `.nzb` no servidor e sobe o buffer para TorBox ou Premiumize.
+- **Quem toca**: apenas instalações com `debridService` = `torbox` ou
+  `premiumize` (AllDebrid/RD/Debrid-Link/P2P não recebem streams Usenet).
+
 ## Git
 
 Branch de trabalho: `develop` — o repositório tem só `develop` e `main` desde

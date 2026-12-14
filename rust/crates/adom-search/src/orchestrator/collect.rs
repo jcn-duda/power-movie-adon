@@ -44,6 +44,8 @@ pub struct RequestSelection {
     pub dubbed_only: bool,
     /// `MICO_DEFAULT` do operador: vale quando a request não traz `ji`.
     pub mico_default: bool,
+    /// Serviço de debrid efetivo (`torbox`, `premiumize`, ...).
+    pub debrid_service: String,
 }
 
 impl RequestSelection {
@@ -73,6 +75,11 @@ impl RequestSelection {
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
             mico_default,
+            debrid_service: options
+                .get("debridService")
+                .and_then(Value::as_str)
+                .map(|s| s.trim().to_ascii_lowercase())
+                .unwrap_or_default(),
         }
     }
 
@@ -140,6 +147,8 @@ pub struct CollectJob {
     pub dubbed_only: bool,
     /// `MICO_DEFAULT` do operador: vale quando `jackett_indexers` está vazio.
     pub mico_default: bool,
+    /// Serviço de debrid efetivo (`torbox`, `premiumize`, ...).
+    pub debrid_service: String,
 }
 
 impl CollectJob {
@@ -181,6 +190,10 @@ impl CollectJob {
         match source {
             "jackett" | "prowlarr" => self.provider_selected(source),
             "torrentio" => self.provider_selected("torrentio"),
+            "nzbgeek" => {
+                self.provider_selected("nzbgeek")
+                    && matches!(self.debrid_service.as_str(), "torbox" | "premiumize")
+            }
             "mico" => {
                 self.jackett_mode()
                     && if self.jackett_indexers.is_empty() {
@@ -276,6 +289,7 @@ pub fn plan_jobs(
         jackett_indexers: request_indexers,
         dubbed_only: selection.dubbed_only,
         mico_default: selection.mico_default,
+        debrid_service: selection.debrid_service.clone(),
     };
     if selected.is_empty() {
         return vec![CollectJob { ..base }];
@@ -364,6 +378,7 @@ pub fn sweep_job(
         jackett_indexers: selection.jackett_selection(&config.selected_indexers),
         dubbed_only: selection.dubbed_only,
         mico_default: selection.mico_default,
+        debrid_service: selection.debrid_service.clone(),
     })
 }
 
