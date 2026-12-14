@@ -338,6 +338,7 @@ fn enforce_quota(conn: &Connection, namespace: &str, now_ms: i64) -> Result<(), 
         params![now_ms, lo, hi],
     )
     .map_err(|err| err.to_string())?;
+
     let count: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM cache WHERE key >= ?1 AND key < ?2",
@@ -349,12 +350,20 @@ fn enforce_quota(conn: &Connection, namespace: &str, now_ms: i64) -> Result<(), 
     if extra <= 0 {
         return Ok(());
     }
+    // Protege até 1/4 da cota para as provas com maior validade restante.
+    // O restante compete com as obras por TTL. Retirar só o excesso impede
+    // uma rajada de provas de esvaziar o índice ou bloquear novas obras.
+    let (file_lo, file_hi) = prefix_bounds(&format!("{}file:", idx_prefix()));
     conn.execute(
         "DELETE FROM cache WHERE key IN (
             SELECT key FROM cache WHERE key >= ?1 AND key < ?2
-            ORDER BY expires_at ASC LIMIT ?3
+              AND key NOT IN (
+                  SELECT key FROM cache WHERE key >= ?3 AND key < ?4
+                  ORDER BY expires_at DESC, key DESC LIMIT ?5
+              )
+            ORDER BY expires_at ASC, key ASC LIMIT ?6
         )",
-        params![lo, hi, extra],
+        params![lo, hi, file_lo, file_hi, quota / 4, extra],
     )
     .map_err(|err| err.to_string())?;
     Ok(())

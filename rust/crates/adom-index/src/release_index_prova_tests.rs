@@ -167,6 +167,80 @@ fn file_evidence_le_o_json_que_o_node_grava() {
 }
 
 #[test]
+fn prova_de_arquivo_sobrevive_a_cota_idx_com_reserva_limitada() {
+    let s = store();
+    let prefixo = idx_prefix();
+    {
+        let conn = s.lock();
+        for i in 0..2_000 {
+            conn.execute(
+                "INSERT INTO cache (key, value, expires_at) VALUES (?1, '{}', ?2)",
+                params![format!("{prefixo}tt{i}"), NOW + TTL_MS + i],
+            )
+            .unwrap();
+        }
+    }
+
+    let ev = FileEvidence {
+        a: "Dual".into(),
+        e: None,
+        q: "1080p".into(),
+        n: "real.mkv".into(),
+    };
+    assert!(s.mark_file_evidence(H1, &ev, NOW).unwrap());
+    assert_eq!(s.file_evidence(H1, NOW), Some(ev.clone()));
+    assert_eq!(s.count_live(NOW).unwrap(), 2_000);
+}
+
+#[test]
+fn provas_sem_pressao_nao_sao_podadas_e_excesso_limita_as_mais_novas() {
+    let s = store();
+    let prefixo = idx_prefix();
+    let valor = r#"{"a":"Dual","q":"1080p","n":"real.mkv"}"#;
+    {
+        let conn = s.lock();
+        for i in 0..1_999 {
+            conn.execute(
+                "INSERT INTO cache (key, value, expires_at) VALUES (?1, ?2, ?3)",
+                params![format!("{prefixo}file:old{i:04}"), valor, NOW + i + 10_000],
+            )
+            .unwrap();
+        }
+    }
+    let newest = "cc03000000000000000000000000000000000003";
+    let ev = FileEvidence {
+        a: "Dual".into(),
+        e: None,
+        q: "1080p".into(),
+        n: "real.mkv".into(),
+    };
+    // Atingir a subcota não apaga provas enquanto o balde ainda tem espaço.
+    assert!(s.mark_file_evidence(newest, &ev, NOW).unwrap());
+    assert_eq!(s.file_evidence("old0000", NOW), Some(ev.clone()));
+    assert_eq!(s.count_live(NOW).unwrap(), 2_000);
+
+    // Um novo registro sob total já saturado limita o bloco preservado às
+    // provas mais novas, sem impedir a gravação da prova nova.
+    let latest = "dd04000000000000000000000000000000000004";
+    assert!(s.mark_file_evidence(latest, &ev, NOW).unwrap());
+    assert_eq!(s.file_evidence(latest, NOW), Some(ev.clone()));
+    assert_eq!(s.file_evidence("old0000", NOW), None);
+    assert_eq!(s.count_live(NOW).unwrap(), 2_000);
+    assert_eq!(s.file_evidence("old0001", NOW), Some(ev));
+
+    grava(
+        &s,
+        "tt1",
+        filme(),
+        &[item("Filme A 1080p", H1)],
+        false,
+        None,
+    );
+    assert_eq!(s.lookup("tt1", filme(), NOW).len(), 1);
+    assert_eq!(s.count_live(NOW).unwrap(), 2_000);
+}
+
+#[test]
 fn mark_lied_marca_so_o_hash_e_mantem_o_parcial() {
     let s = store();
     grava(
