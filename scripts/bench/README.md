@@ -27,6 +27,16 @@ node scripts/bench/audit-summary.mjs $report.FullName --markdown
 O comando executa buscas reais pelo gateway do container, duas por vez, com 500 ms
 de intervalo por trabalhador. Há tráfego nos indexadores e efeitos normais de busca
 como gravação de cache e pausa do crawler durante atividade. Não limpa o cache.
+A auditoria lê `GET /autofetch` na admin de loopback antes e depois das buscas.
+O campo `channel` mede a variação dos contadores do processo durante a rodada,
+incluindo tráfego concorrente e trabalho anterior. `downloadsAccepted` soma
+aceites imediatos e do dreno, sem contar limpezas ou garantir conclusão.
+`deferred`, `retried` e `rejected` medem entradas na reserva, reenvios e
+recusas na publicação. `pendingBefore` e `pendingAfter` medem só a reserva.
+Sem leitura válida, com worker inativo ou queda de contador, o resultado é
+`null`. Reiniciar o gateway zera os contadores. Descarte medições que cruzem
+um reinício. A amostra P2P desliga o Chupim por busca e não força saturação.
+
 O relatório local fica em `.tmp-stream-audit-<timestamp>.json`. Havendo falha HTTP,
 timeout ou resposta inválida, o comando grava o relatório e termina com código 1.
 O resumo sai no terminal. A opção `--markdown` também grava as tabelas por obra,

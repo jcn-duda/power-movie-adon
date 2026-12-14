@@ -103,10 +103,37 @@ export function emptyIds(previous) {
   return previous.rows.filter(row => !row.error && row.count === 0).map(row => row.id);
 }
 
+// Somente contadores do processo. Nunca devolver a resposta administrativa crua.
+async function channelSnapshot() {
+  const env = process.env;
+  const token = env.STREAM_STORE_ADMIN_TOKEN || env.DEBRID_INTERNAL_TOKEN || env.JACKETT_TEST_TOKEN;
+  if (!token) return null;
+  try {
+    const r = await fetch('http://127.0.0.1:8711/autofetch', {
+      headers: { 'X-Indexer-Test-Token': token }, redirect: 'error', signal: AbortSignal.timeout(2000),
+    });
+    if (!r.ok) return null;
+    const { status } = await r.json();
+    return status?.phase === 'active' ? status.channel : null;
+  } catch { return null; }
+}
+
+export function channelDelta(before, after) {
+  const delta = {};
+  for (const key of ['deferred', 'retried', 'rejected', 'downloadsAccepted']) {
+    if (![before?.[key], after?.[key]].every(n => Number.isSafeInteger(n) && n >= 0)
+      || after[key] < before[key]) return null;
+    delta[key] = after[key] - before[key];
+  }
+  if (![before.pending, after.pending].every(n => Number.isSafeInteger(n) && n >= 0)) return null;
+  return { ...delta, pendingBefore: before.pending, pendingAfter: after.pending };
+}
+
 export async function audit(titles, retry = null) {
   validate(titles);
   const started = new Date().toISOString();
   const ready = await inventory();
+  const before = await channelSnapshot();
   const rows = [];
   // Intercalar os grupos para não concentrar lentidão de uma fonte em uma categoria.
   const buckets = Object.keys(groups).map(g => titles.filter(t => t.group === g));
@@ -122,5 +149,6 @@ export async function audit(titles, retry = null) {
     }
   }
   await Promise.all([worker(), worker()]);
-  return { started, finished: new Date().toISOString(), inventory: ready !== null, rows };
+  const channel = channelDelta(before, await channelSnapshot());
+  return { channel, started, finished: new Date().toISOString(), inventory: ready !== null, rows };
 }

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyze, validate, measure, emptyIds } from './stream-audit.mjs';
+import { analyze, validate, measure, emptyIds, channelDelta, audit } from './stream-audit.mjs';
 
 const item = { type: 'movie', year: 1999 };
 const sample = JSON.parse(readFileSync(new URL('titles-100.json', import.meta.url)));
@@ -95,4 +95,38 @@ test('fontes com grafias equivalentes contam uma obra e preservam os dois result
   const script = fileURLToPath(new URL('audit-summary.mjs', import.meta.url));
   const result = JSON.parse(execFileSync(process.execPath, [script, file]));
   assert.deepEqual(result.sources, [{ name: 'Fonte X', titles: 1, streams: 2, dub: 0, exclusive: 1 }]);
+});
+
+test('Chupim mede diferenças, preserva a fila e ignora campos privados e resets', () => {
+  const before = { pending: 2, deferred: 5, retried: 3, rejected: 1, downloadsAccepted: 7 };
+  const after = { ...before, pending: 1, retried: 4, downloadsAccepted: 9, private: 'omit' };
+  assert.deepEqual(channelDelta(before, after), {
+    deferred: 0, retried: 1, rejected: 0, downloadsAccepted: 2, pendingBefore: 2, pendingAfter: 1,
+  });
+  assert.equal(channelDelta(after, before), null);
+  assert.equal(channelDelta(null, after), null);
+  assert.equal(channelDelta(before, {}), null);
+});
+
+test('admin fica no loopback, sem segredo nem retorno bruto no relatório', async t => {
+  const old = process.env;
+  process.env = { ...old, STREAM_STORE_ADMIN_TOKEN: 'teste-privado', DEBRID_SERVICE: '' };
+  t.after(() => { process.env = old; });
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    calls.push({ url, opts });
+    return Response.json({ status: { phase: 'active', channel: {
+      deferred: 0, retried: 0, rejected: 0, downloadsAccepted: calls.length,
+      pending: 0, extra: 'dado-privado',
+    } } });
+  });
+  const report = await audit(sample, []);
+  assert.equal(calls.length, 2);
+  for (const { url, opts } of calls) {
+    assert.equal(url, 'http://127.0.0.1:8711/autofetch');
+    assert.equal(opts.redirect, 'error');
+    assert.equal(opts.headers['X-Indexer-Test-Token'], 'teste-privado');
+  }
+  assert.equal(report.channel.downloadsAccepted, 1);
+  assert.doesNotMatch(JSON.stringify(report), /privado/);
 });

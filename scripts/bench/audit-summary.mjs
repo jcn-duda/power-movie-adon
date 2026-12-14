@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { groups, validate, emptyIds } from './stream-audit.mjs';
 
-const { rows, started, finished, inventory } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const { rows, started, finished, inventory, channel } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 validate(rows);
 const ok = rows.filter(r => !r.error);
 function summary(list) {
@@ -36,7 +36,7 @@ for (const row of ok) {
 }
 const sum = key => ok.reduce((total, r) => total + r[key], 0);
 const result = {
-  started, finished, inventory, total: summary(ok),
+  started, finished, inventory, channel: channel ?? null, total: summary(ok),
   groups: Object.fromEntries(Object.keys(groups).map(g => [g, summary(ok.filter(r => r.group === g))])),
   streams: Object.fromEntries(['count', 'dub', 'national', 'claimOnly', 'hd', 'uhd', 'duplicates', 'review', 'notices']
     .map(k => [k, sum(k)])),
@@ -86,6 +86,12 @@ if (process.argv[3] === '--markdown') {
     tableRow([r.title, r.year, r.error ?? r.ms, r.count, r.dub, r.national, r.claimOnly, r.hd, r.uhd,
       r.ready, r.duplicates, r.review]);
   }
+  lines.push('', '## Chupim durante a amostra', '', channel
+    ? `Contadores globais do worker no intervalo. Downloads aceitos ${channel.downloadsAccepted}, ` +
+      `trabalhos adiados ${channel.deferred}, reenviados ${channel.retried}, recusados ${channel.rejected}. ` +
+      `Reserva no início e no fim de ${channel.pendingBefore} para ${channel.pendingAfter}. ` +
+      'Inclui outras buscas e lotes anteriores.'
+    : 'Contadores indisponíveis.');
   if (result.retry) {
     lines.push('', '## Segunda consulta das obras sem resultados', '',
       result.retry.recovered + ' de ' + result.retry.total + ' retornaram resultados na segunda consulta. ' +
