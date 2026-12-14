@@ -29,9 +29,7 @@ use crate::torbox::TorBox;
 #[path = "verdict_ledger.rs"]
 mod verdict_ledger;
 use verdict_ledger::{now_ms, rd_ledger_known, rd_renew_hits};
-pub use verdict_ledger::{
-    rd_gate_enabled, rd_ledger_enabled, rd_oracle_available, rd_oracle_enabled,
-};
+pub use verdict_ledger::{rd_gate_enabled, rd_ledger_enabled, rd_oracle_enabled};
 
 #[path = "verdict_files.rs"]
 pub(crate) mod verdict_files;

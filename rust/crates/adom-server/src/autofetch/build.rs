@@ -149,7 +149,6 @@ impl Build {
                 if let Some(peek) = rd_store::ledger_peek(Arc::clone(&self.kv), self.ledger) {
                     rd = rd.with_ledger(peek);
                 }
-                rd = rd.with_oracle(adom_debrid::verdict::rd_oracle_available(api_key));
                 AutofetchPorts::realdebrid(rd, api_key)
             }
             "debridlink" => AutofetchPorts::debridlink(Arc::new(DebridLink::new(http)), api_key),

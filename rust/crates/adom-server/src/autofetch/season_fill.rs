@@ -31,7 +31,11 @@
 //!   chega aqui como [`CacheProof`]: a prova viva vem do adaptador da conta
 //!   (`AutofetchDebrid::cache_known`, que em `autofetch/ports.rs` é
 //!   `capabilities().cache_known` — no RD, o ledger `rdc:v2` armado em
-//!   `build.rs`). Sem prova o passo NÃO preenche e o motivo vai ao relatório:
+//!   `build.rs`). Divergência proposital do Node: aqui o ledger BASTA, sem
+//!   exigir oráculo, porque o ⚡ do RD no `/stream` nativo vem só do ledger
+//!   (nenhum código nativo consulta StremThru/Torrentio); exigir o oráculo
+//!   deixava a lista da temporada velha depois do pack pronto.
+//!   Sem prova o passo NÃO preenche e o motivo vai ao relatório:
 //!   `known: false` nunca vira "não há cache".
 //!
 //! # Ordem à prova de falso aceite
@@ -168,7 +172,7 @@ pub(crate) fn fill(
     let mut report = FillReport::default();
     // `adapter.cacheCheck` do TS: só serviço que promete cache tem busca em
     // cache para invalidar. `cache_check_honest` é a régua estática; a prova
-    // viva (RD: ledger + oráculo) entra por `cache`.
+    // viva (RD: ledger `rdc:v2`) entra por `cache`.
     let cache_check = match cache_verdict(adapter_id, cache) {
         CacheCheck::HasCache => true,
         CacheCheck::DeclaredNone => false,

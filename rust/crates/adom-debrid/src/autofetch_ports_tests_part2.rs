@@ -140,16 +140,6 @@ async fn check_realdebrid_com_ledger_prova_hit_sem_rede() {
     let peek: RdLedgerPeek = Arc::new(|hash: &str| Some(hash == RD_HASH));
     let ports =
         RdPorts::new(realdebrid(addr), gate(), Arc::new(StoreSpy::default())).with_ledger(peek);
-    let port_sem_oraculo = AutofetchPorts::realdebrid(ports, RD_KEY);
-    assert!(
-        !port_sem_oraculo.capabilities().cache_known,
-        "sem oráculo continua false"
-    );
-
-    let peek2: RdLedgerPeek = Arc::new(|hash: &str| Some(hash == RD_HASH));
-    let ports = RdPorts::new(realdebrid(addr), gate(), Arc::new(StoreSpy::default()))
-        .with_ledger(peek2)
-        .with_oracle(true);
     let port = AutofetchPorts::realdebrid(ports, RD_KEY);
     let evidence = port
         .check(&[RD_HASH.to_string(), hash_of('b')])

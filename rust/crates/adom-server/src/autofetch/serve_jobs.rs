@@ -204,7 +204,7 @@ impl<'a> Engine<'a> {
     /// Roda DEPOIS do poll: `ready` só existe com resposta do serviço, então o
     /// passo herda a mesma credencial do lote. Daqui para frente não há rede —
     /// só o KV do worker e o cache de streams; do adaptador só se lê o
-    /// `cache_known` (o `cacheCheck` dinâmico do RD, ledger + oráculo).
+    /// `cache_known` (o `cacheCheck` dinâmico do RD: o ledger `rdc:v2`).
     pub(super) fn fill_ready(
         &self,
         lot: &recheck::Lot,
