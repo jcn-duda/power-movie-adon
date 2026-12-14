@@ -32,6 +32,8 @@ seções F1–F2 abaixo são da época, não do estado atual.
 | `mag`/`davail` | dono único no Rust; o Node usa a ponte napi e só segura o relógio da varredura (`mag-davail-sweep.ts`) | `64b2b908`, `24174741` |
 | L1 do Node | boot não sobe mais o `cache.db`; a faxina passou ao gateway | `ea0c368a`, `ba0a115c` |
 | Resolvers BR e raspador | binários `adom-resolvers` e `adom-sidecar`; o TS saiu | — |
+| Debrid no Node (conta, live-check, registry) | só metadados + pontes 8710; corpos HTTP e `alldebrid-inventory` no oráculo | D1, D2, D3 |
+| Crawl no Node | fachada do painel; regras no oráculo e `crawl-rate.ts` removido | C1 |
 
 Tamanho medido: ~190 mil linhas de Rust (14 crates, sem testes) contra ~33 mil
 de TS em `src/`, das quais ~11 mil são o front (`src/client`), ~5,6 mil rotas e
@@ -42,8 +44,8 @@ config e o resto, em boa parte, pontes `*-native.ts` e schemas da config ao vivo
   externo por debrid) — nunca registrado como fechado; o corte foi para
   produção com o corpus congelado (§R.3) como régua;
 - aceitação do Chupim em produção com duas contas de serviços diferentes
-  (Leva C1, item 5) e as duas divergências conhecidas da Leva C1 (fill no RD,
-  contador `readded`);
+  (Leva C1, item 5); as duas divergências da Leva C1 (fill no RD e `readded`)
+  foram fechadas em R1 e R2;
 - o oráculo dos goldens é a tag `oraculo-esm` desde 2026-12-09 (o branch `esm`
   saiu): o worktree irmão nasce com `git worktree add ../adom-esm oraculo-esm`.
 
@@ -980,17 +982,14 @@ leva C1 (working tree da branch `rust`).
    Rollback: **imagem/commit anterior** — `AUTOFETCH_WORKER=off` desliga o
    Chupim e o efeito de trabalho é aceito na rota do Node só para constar em
    `nativeOnly`; não há env que devolva o trabalho ao Node.
-2. **Divergência conhecida (fill, RD).** `cache_check_honest` é estático e
-   responde `false` para `realdebrid` (`season_fill.rs:114`), enquanto o TS
-   consultava `cacheCheck` dinâmico (`src/debrid/registry.ts:66`, sem consumidor
-   de season fill desde a B4): lote de RD não preenche no nativo — falha fechada,
-   cobertura menor que a do TS que existia.
-3. **Divergência conhecida (`readded`).** O skip existe só na porta
-   (`adom-debrid/src/autofetch_ports_evict.rs:332`); o lado TS que o contava
-   (`alldebrid-fallback-evict.ts`) saiu na B4, então não há contador par no
-   Node; `evict_step::plan` (`evict_step.rs:175`) e o veto `may_delete`
-   (`:63-73`) também não o conhecem — a porta continua barrando a remoção, mas o
-   contador do painel não vê o motivo.
+2. **Divergência (fill, RD) — RESOLVIDO (R1).** `season_fill.rs` consome
+   `CacheProof` via `debrid.cache_known()` (`autofetch_ports.rs`), e
+   `Build::ports_for` arma `RdPorts::with_oracle(rd_oracle_available(api_key))`
+   junto com o ledger `rdc:v2` — a mesma regra dinâmica do `current()`.
+3. **Divergência (`readded`) — RESOLVIDO (R2).** O veto `readded` da porta
+   (`autofetch_ports_evict.rs`) sobe via `EvictOutcome.vetoed`, entra em
+   `evict_job` (`report.skips["evict-readded"]`) e é publicado em
+   `GET /autofetch` (`skips`).
 4. **Knobs de recheck — resolvidos.** `DEBRID_AUTO_FETCH_SETTLE_MS` e
    `DEBRID_AUTO_FETCH_STALL_STREAK` agora têm consumidor: o `due_at` usa
    `policy.recheck_interval_ms` (`recheck.rs:197`) e o passo recebe

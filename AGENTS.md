@@ -341,7 +341,7 @@ Pontos que mordem:
 
 ## Debrid (`src/debrid/`)
 
-Registry de adaptadores `{id, label, cacheCheck, checkCached, resolveLink, …}`;
+Registry de metadados em `src/debrid/registry.ts` (`{id, label, short, cacheCheck, keyUrl, ...}`);
 o resto do código não conhece serviço específico. Resolução só no **play**
 (`/resolve`), nunca na listagem. HMAC cobre `infoHash` + S/E + dica `w`.
 
@@ -351,12 +351,14 @@ o resto do código não conhece serviço específico. Resolução só no **play*
   cache" (lista passa sem ⚡, `cachedOnly` ignorado, passe tardio refaz).
   `unusable` (`auth`/`quota`) → lista volta como P2P, sem autofetch nem refresh.
   `partial:false` não prova que o debrid foi perguntado (`debridKnown`).
-- **O Node não checa cache nem toca play**: a busca e o `/resolve` são do
-  gateway. O `wrap` de `src/debrid/rust-remote.ts` só põe a CONTA
-  (`accountStatus`, 8710) por cima do adaptador — 501/queda sobem
-  `RustWriteError`, recusa (`auth`/`quota`/`rate_limit`) sobe como o erro dele.
-  A checagem e o play da ponte que os testes exercitam moram no oráculo
-  (`check-bridge.ts`, `play/bridge.ts`); o adaptador cru, em `raw-adapter.ts`.
+- **O Node não chama serviço de debrid pelo corpo TS (D1/D2/D3)**: busca,
+  `/resolve`, conta (`accountStatus`, `dashboardAccounts`, `testAccount` via
+  `wrap` na 8710) e `live-check.ts` (`/debrid/check` com `quiet: true` na 8710)
+  passam todos pelo Rust — 501/queda sobem `RustWriteError`, recusa
+  (`auth`/`quota`/`rate_limit`) sobe como o erro dele. Todos os corpos HTTP
+  dos adaptadores e `alldebrid-inventory.ts` moram no oráculo de teste
+  (`test/helpers/pipeline-oracle/debrid-bodies/`); `check-bridge.ts`,
+  `play/bridge.ts` e `raw-adapter.ts` exercitam a ponte e o oráculo nos testes.
   Também saiu o aquecimento de inventário no boot (`warmupEnv`): só alimentava
   essa checagem do Node. Os corpos TS de `enqueue`/`torrentStatus`/
   `removeTorrent`/`inventory` dos cinco serviços (e o gate de ocupação da
