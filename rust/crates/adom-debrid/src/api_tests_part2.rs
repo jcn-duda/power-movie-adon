@@ -249,57 +249,79 @@ async fn alldebrid_adrm_nao_sobe_hash_bloqueado_pela_rota() {
     assert!(query.contains(&free), "o hash livre precisa ir: {query}");
 }
 
+/// Pela rota o único efeito da checagem é o `tsz:v1:` do Premiumize (o
+/// `fileHashes` não atravessa a rota, então o TorBox não lista arquivos). O
+/// controle positivo (a mesma checagem SEM `quiet` grava o total) prova que o
+/// teste enxerga a gravação: sem ele, um `tsz` ausente não diria nada.
 #[tokio::test]
-async fn check_quiet_nao_grava_fsz_nem_tsz_e_recusa_ad_rd() {
-    let hash = "d".repeat(40);
-    let h_clone = hash.clone();
-    let app = Router::new().fallback(any(move |_req: Request<Body>| {
-        let h = h_clone.clone();
-        async move {
-            (
-                StatusCode::OK,
-                format!(
-                    r#"{{"success":true,"data":[{{"hash":"{h}","files":[{{"name":"Movie.mkv","size":1048576}}]}}]}}"#
-                ),
-            )
-        }
+async fn check_quiet_nao_grava_tamanho_e_recusa_ad_rd() {
+    let app = Router::new().fallback(any(|_req: Request<Body>| async {
+        (
+            StatusCode::OK,
+            r#"{"status":"success","response":[true],"filesize":[1048576]}"#,
+        )
     }));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let _env = EnvVars::set(&[("PREMIUMIZE_API_BASE", &base)]);
 
-    let dir = tempfile::tempdir().unwrap();
-    let cache_path = dir.path().join("cache.db");
-    let cache_str = cache_path.to_string_lossy().to_string();
-    let _env = EnvVars::set(&[
-        ("TORBOX_API_BASE", &base),
-        ("CACHE_DB_PATH", cache_str.as_str()),
-    ]);
+    let controle = "c".repeat(40);
+    let quieto = "d".repeat(40);
+    let kv = crate::native_kv::test_kv().expect("KV de teste do processo");
+    for hash in [&controle, &quieto] {
+        let _ = kv.forget(&crate::file_sizes::total_key(hash));
+    }
+    let checar = |hash: &str, quiet: bool| {
+        format!(
+            r#"{{"service":"premiumize","apiKey":"{KEY}","hashes":["{hash}"],"timeoutMs":2000,"quiet":{quiet}}}"#
+        )
+    };
+    let gravado = |hash: &str| {
+        let now = crate::error::now_ms() as i64;
+        kv.get_json(&crate::file_sizes::total_key(hash), now)
+            .unwrap()
+            .is_some()
+    };
 
-    let body = format!(
-        r#"{{"service":"torbox","apiKey":"{KEY}","hashes":["{hash}"],"timeoutMs":2000,"quiet":true}}"#
+    let (status, raw) = call(
+        "segredo",
+        Some("segredo"),
+        "/debrid/check",
+        &checar(&controle, false),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{raw}");
+    let mut gravou = false;
+    for _ in 0..100 {
+        if gravado(&controle) {
+            gravou = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(
+        gravou,
+        "controle: a checagem sem quiet precisa gravar tsz:v1"
     );
-    let (status, raw) = call("segredo", Some("segredo"), "/debrid/check", &body).await;
+
+    let (status, raw) = call(
+        "segredo",
+        Some("segredo"),
+        "/debrid/check",
+        &checar(&quieto, true),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{raw}");
     let json: serde_json::Value = serde_json::from_str(&raw).unwrap();
-    assert_eq!(json["cached"][0].as_str(), Some(hash.as_str()));
-
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    if cache_path.exists() {
-        let store = crate::store::Store::open_cache_db(&cache_path).unwrap();
-        assert!(
-            store.get(&format!("fsz:{hash}"), 0).unwrap().is_none(),
-            "quiet não pode gravar fsz"
-        );
-        assert!(
-            store.get(&format!("tsz:{hash}"), 0).unwrap().is_none(),
-            "quiet não pode gravar tsz"
-        );
-    }
+    assert_eq!(json["cached"][0].as_str(), Some(quieto.as_str()));
+    // Folga acima da espera que bastou ao controle: o spawn já teria gravado.
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert!(!gravado(&quieto), "quiet não pode gravar tsz:v1");
 
     for svc in ["alldebrid", "realdebrid"] {
         let bad =
-            format!(r#"{{"service":"{svc}","apiKey":"{KEY}","hashes":["{hash}"],"quiet":true}}"#);
+            format!(r#"{{"service":"{svc}","apiKey":"{KEY}","hashes":["{quieto}"],"quiet":true}}"#);
         let (st, _) = call("segredo", Some("segredo"), "/debrid/check", &bad).await;
         assert_eq!(
             st,
