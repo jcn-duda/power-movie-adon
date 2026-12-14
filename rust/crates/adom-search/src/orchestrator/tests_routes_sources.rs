@@ -207,6 +207,42 @@ fn instant_bank(hash: &str, title: &str) -> Arc<StubBank> {
 }
 
 #[tokio::test]
+async fn episodio_coberto_nao_espera_vaga_quando_a_foto_ja_e_tocavel() {
+    let mut cfg = config();
+    cfg.live_slots = crate::orchestrator::live_slots::LiveSlots::new(1);
+    let slot = cfg.live_slots.acquire("outra obra").await.unwrap();
+    let mut series = meta();
+    series.season = Some(1);
+    series.episode = Some(1);
+    series.query = "Filme Teste S01E01".into();
+    let index = StubIndex::with(vec![index_release(
+        HASH,
+        "Filme Teste S01E01 1080p Dublado",
+        "bludv",
+    )]);
+    let orch = Orchestrator::new(cfg, Arc::new(MemorySwrStore::new()))
+        .with_collector(StubCollector::empty())
+        .with_meta(Arc::new(StubMeta(series)))
+        .with_debrid(Arc::new(StubDebrid {
+            cached: vec![HASH.into()],
+        }))
+        .with_index_source(index);
+    let mut req = request(crate::orchestrator::respond::now_ms());
+    req.kind = "series".into();
+    req.id = "tt0133093:1:1".into();
+    let response = tokio::time::timeout(std::time::Duration::from_secs(2), orch.handle(req))
+        .await
+        .expect("o episódio do índice não deve esperar a vaga do Jackett");
+    assert_eq!(response.streams.len(), 1);
+    assert!(response.streams[0]
+        .title
+        .as_deref()
+        .unwrap_or("")
+        .contains("S01E01"));
+    drop(slot);
+}
+
+#[tokio::test]
 async fn indice_nativo_coberto_responde_imediatamente_com_a_foto() {
     let index = StubIndex::with(vec![index_release(
         HASH,

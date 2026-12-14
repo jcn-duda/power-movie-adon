@@ -38,8 +38,28 @@ impl Orchestrator {
             Some(fast) if fast.supplement => (None, fast.items),
             other => (other, Vec::new()),
         };
+        let index_playable = fast.as_ref().filter(|f| !f.instant).is_some_and(|f| {
+            let prelim = self.finish(
+                &input,
+                &meta,
+                &writer,
+                phase,
+                &f.items,
+                true,
+                input.deadline_at,
+            );
+            crate::cache::has_playable_stream(&prelim.entry.streams)
+        });
+        // A fila FIFO pode consumir o prazo inteiro antes da primeira consulta.
+        // Se o episódio já passou pelo build, use a mesma promoção tardia da
+        // instantânea. Sem resultado tocável, mantenha o resgate ao vivo.
+        let slots = &self.config.live_slots;
+        let defer_live = index_playable
+            && meta.episode.is_some()
+            && slots.max() > 0
+            && slots.in_use() >= slots.max();
         let (items, partial, completion, collect_failed, tail_live, first_live) = match fast {
-            Some(fast) if fast.instant => {
+            Some(fast) if fast.instant || defer_live => {
                 // A resposta sai do acervo; a coleta ao vivo inteira roda
                 // no tail e entra por promoção tardia.
                 let fast_items = fast.items;
@@ -73,18 +93,9 @@ impl Orchestrator {
                 )
             }
             Some(fast) => {
-                let prelim = self.finish(
-                    &input,
-                    &meta,
-                    &writer,
-                    phase,
-                    &fast.items,
-                    true,
-                    input.deadline_at,
-                );
                 let remaining_ms = input.deadline_at.unwrap_or(0) - now_ms();
                 let needs_rescue = self.config.search_index_rescue_min_ms > 0
-                    && !crate::cache::has_playable_stream(&prelim.entry.streams)
+                    && !index_playable
                     && remaining_ms >= self.config.search_index_rescue_min_ms;
                 if needs_rescue {
                     // Resgate: o índice respondeu sem nenhum stream tocável;
