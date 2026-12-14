@@ -19,7 +19,7 @@
 //! - **host nunca entra na lista**: avisos e `/resolve` nascem RELATIVOS; o
 //!   host é montado na resposta por [`apply_notice_origin`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use adom_core::{QualityLimits, RankingStream, QUALITY_KEYS};
 use serde_json::{json, Value};
@@ -61,6 +61,12 @@ pub trait DebridCheck {
     /// (default: no-op). Chamado UMA vez, ANTES de [`Self::prepare`], só com os
     /// hashes que ainda não têm a lista no memo (`file_wants.rs`).
     fn want_files(&mut self, _hashes: &[String]) {}
+
+    /// Guids de NZB (faixa Usenet) que JÁ estão baixados na conta (default:
+    /// nenhum). Usenet não tem cache no serviço: é o único ⚡ que existe.
+    fn nzb_ready(&mut self, _guids: &[String]) -> HashSet<String> {
+        HashSet::new()
+    }
 }
 
 // ── Config (do usuário, via URL; nunca do `.env` no caminho de busca) ───────

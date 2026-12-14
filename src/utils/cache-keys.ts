@@ -71,9 +71,10 @@ const NAMESPACE_VERSIONS = Object.freeze({
   autofetch: 'v3',
   raw: 'v1',
   davail: 'v1',
-  navail: 'v1',
+  // Download Usenet já criado no debrid (`nzbdl:v1:<serviço>:<conta>:<guid>`):
+  // escrito e lido só pelo `/resolve-nzb` do gateway, no KV nativo — sobrevive
+  // ao deploy para o play seguinte não baixar o `.nzb` e o vídeo de novo.
   nzbdl: 'v1',
-  nzbf: 'v1',
   mag: 'v1',
   // Metadados agregados do banco de magnets (contagens por adapter persistidas O(1))
   mag_meta: 'v1',
@@ -246,7 +247,7 @@ const prefix = (ns: keyof typeof NAMESPACE_VERSIONS) => `${ns}:${NAMESPACE_VERSI
 // deixaria o disco incoerente com o handle do Rust.
 const RUST_OWNED = Object.freeze([
   'idx', 'streams', 'raw', 'davail', 'mag', 'mag_meta', 'adsub', 'adprot', 'adrm', 'adhold', 'harvest',
-  'autofetch', 'rdq', 'rdc', 'fsz', 'tsz',
+  'autofetch', 'rdq', 'rdc', 'fsz', 'tsz', 'nzbdl',
 ]);
 
 // Dono por PREFIXO dentro de namespace compartilhado:
@@ -352,6 +353,8 @@ const RUST_OWNED_PREFIXES = Object.freeze([
   // Lista de arquivos e total do torrent: o prefixo fecha o `get`/`peek` do L1
   // e o `set` do Node; quem grava e lê é a ponte (`file-sizes.ts`).
   prefix('fsz'), prefix('tsz'),
+  // Lembrança dos downloads Usenet: só o gateway lê e grava.
+  prefix('nzbdl'),
   // Contadores `meta.*` do gateway (flush da janela de medição do fallback de
   // metadados): a chave única `metam:v1:counts` é escrita e lida só pelo
   // processo do gateway (`meta_metrics_flush.rs`) — o Node não tem leitor nem

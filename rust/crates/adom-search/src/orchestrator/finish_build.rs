@@ -67,11 +67,7 @@ pub(super) fn finish_value(
             stream.item.url = Some(url);
             stream.item.info_hash = None;
             stream.item.sources = None;
-            let tag = if stream.cached {
-                format!("[{short} usenet⚡]")
-            } else {
-                format!("[{short} usenet]")
-            };
+            let tag = nzb_tag(short, &debrid.service, stream.cached);
             if let Some(name) = stream.item.name.clone() {
                 stream.item.name = Some(if name.contains("[P2P]") {
                     name.replace("[P2P]", &tag)
@@ -211,5 +207,33 @@ fn debrid_short(service: &str) -> &'static str {
         "realdebrid" => "RD",
         "debridlink" => "DL",
         _ => "",
+    }
+}
+
+/// Rótulo honesto da faixa Usenet. Sem ⚡ o primeiro play NÃO toca: o
+/// Premiumize baixa o NZB inteiro (3–8 min medidos em 2026-12-14, sem cache
+/// entre contas nem para o mesmo `.nzb`) e o play responde "ainda baixando".
+/// Prometer só `[PM usenet]` fazia parecer stream quebrado. TorBox ainda não
+/// foi medido, então não leva estimativa.
+pub(super) fn nzb_tag(short: &str, service: &str, ready: bool) -> String {
+    if ready {
+        format!("[{short} usenet⚡]")
+    } else if service == "premiumize" {
+        format!("[{short} usenet ⏳ ~5 min]")
+    } else {
+        format!("[{short} usenet ⏳]")
+    }
+}
+
+#[cfg(test)]
+mod nzb_tag_tests {
+    use super::nzb_tag;
+
+    #[test]
+    fn rotulo_usenet_promete_so_o_que_o_play_entrega() {
+        assert_eq!(nzb_tag("PM", "premiumize", true), "[PM usenet⚡]");
+        assert_eq!(nzb_tag("PM", "premiumize", false), "[PM usenet ⏳ ~5 min]");
+        // TorBox sem medição: espera, mas sem estimativa inventada.
+        assert_eq!(nzb_tag("TB", "torbox", false), "[TB usenet ⏳]");
     }
 }

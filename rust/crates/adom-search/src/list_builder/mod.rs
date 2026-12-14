@@ -49,6 +49,9 @@ mod tests;
 #[cfg(test)]
 #[path = "tests_bludv_br.rs"]
 mod tests_bludv_br;
+#[cfg(test)]
+#[path = "nzb_ready_tests.rs"]
+mod nzb_ready_tests;
 
 pub use audio_proof::{apply_pt_title_dual, AudioAudit};
 pub use build::{build_stream_list, relevant_count};

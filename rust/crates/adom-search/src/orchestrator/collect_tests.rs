@@ -308,3 +308,19 @@ fn sweep_job_carrega_a_selecao_da_request() {
     assert!(job.mico_default);
     assert!(job.late_sweep);
 }
+
+#[test]
+fn nzbgeek_so_com_p_explicito_e_debrid_de_usenet() {
+    let with = |providers: &[&str], service: &str| {
+        let mut job = job_with(providers, &[], false);
+        job.debrid_service = service.to_string();
+        job.wants("nzbgeek")
+    };
+    // Default desligado: instalação sem `p` e `both` não ligam o Usenet.
+    assert!(!with(&[], "premiumize"));
+    assert!(!with(&["both"], "torbox"));
+    // Ligado no botão, mas o debrid não baixa NZB: nada.
+    assert!(!with(&["jackett", "nzbgeek"], "alldebrid"));
+    assert!(with(&["jackett", "nzbgeek"], "premiumize"));
+    assert!(with(&["jackett", "nzbgeek"], "torbox"));
+}

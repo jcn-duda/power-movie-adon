@@ -61,9 +61,6 @@ export const QUOTAS: Readonly<Record<string, number>> = Object.freeze({
   // individual (o streams, segundo maior, soma ~54 MB no teto teórico com o
   // trace do /stream-trace.json; ~13 MB observado).
   raw: 800,
-  navail: 500,
-  nzbdl: 500,
-  nzbf: 200,
   // Disponibilidade por hash (`davail:v1`) é RUST_OWNED (dono único, ver
   // AGENTS.md): o L1 do Node não o evicta — a cota só serve de teto ao sweep
   // nativo (`QUOTAS.davail` no mag-davail-sweep.ts). 0/1 por entrada; valor e

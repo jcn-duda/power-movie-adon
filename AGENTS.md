@@ -969,6 +969,22 @@ Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
   `nzb:`) baixa o `.nzb` no servidor e sobe o buffer para TorBox ou Premiumize.
 - **Quem toca**: apenas instalações com `debridService` = `torbox` ou
   `premiumize` (AllDebrid/RD/Debrid-Link/P2P não recebem streams Usenet).
+- **Default DESLIGADO**: só entra com `nzbgeek` explícito no `p` (botão da
+  `/configure`). Nem o `defaults()` do Node nem o `wants` do Rust o ligam por
+  lista vazia ou `both` — o primeiro play espera minutos e cada busca gasta a
+  cota diária do operador.
+- **⚡ = já baixado NESTA conta, nada mais.** Medido no Premiumize em
+  2026-12-14: `cache/check` diz "não" para qualquer identificador de NZB e
+  reenviar o mesmo `.nzb` baixa tudo de novo (3–8 min por release 1080p,
+  ~0,4% do fair use cada). O transfer recebe o nome do arquivo enviado
+  (`<guid>.nzb`), então `premiumize_usenet::ready_guids` lê o `transfer/list`
+  uma vez por busca (`DebridCheck::nzb_ready`, teto 1,5 s) e o play acha o
+  download pelo nome sem memória nenhuma. Sem ⚡ o rótulo diz a espera
+  (`[PM usenet ⏳ ~5 min]`). TorBox não foi medido: sem ⚡ e sem estimativa.
+- **Lembrança do download** (`nzbdl:v1`, Rust-owned, KV nativo, TTL 3 d): o
+  play tenta o download lembrado SEM o `.nzb` (`NzbPlayOutcome::NeedNzb`) e só
+  baixa o `.nzb` do NZBGeek quando precisa recriar — cada `t=get` conta no
+  limite da conta.
 
 ## Git
 

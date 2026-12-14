@@ -1,5 +1,6 @@
 //! Play Usenet (NZB) no Premiumize: `transfer/create` + `transfer/list` + `folder/list`/`item/details`.
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use adom_core::{pick_file, DebridFile, PickOutcome, PlayHint};
@@ -26,19 +27,27 @@ pub async fn resolve_nzb(
     if pm.base.is_empty() {
         return Err(DebridError::other("PREMIUMIZE_API_BASE invalida"));
     }
-    if let Some(tr_id) = cached_dl_id.filter(|s| !s.is_empty()) {
-        if let Ok(Some(entry)) = find_transfer(pm, api_key, tr_id).await {
-            if let Some(url) = resolve_finished(pm, api_key, &entry, hint).await? {
-                return Ok(NzbPlayOutcome::Ready {
-                    url,
-                    download_id: tr_id.to_string(),
-                });
-            }
-            if entry.get("status").and_then(Value::as_str) != Some("error") {
-                return Ok(NzbPlayOutcome::Pending {
-                    download_id: Some(tr_id.to_string()),
-                });
-            }
+    // Download já existente na conta: pelo id lembrado OU pelo nome do
+    // transfer. O Premiumize nomeia o transfer com o nome do arquivo enviado
+    // (`<guid>.nzb`, medido em 2026-12-14), então a conta é a memória — vale
+    // depois de deploy e para download iniciado por outra instância.
+    let wanted = cached_dl_id.filter(|s| !s.is_empty());
+    if let Ok(Some(entry)) = find_transfer(pm, api_key, wanted, guid).await {
+        let tr_id = entry
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        if let Some(url) = resolve_finished(pm, api_key, &entry, hint).await? {
+            return Ok(NzbPlayOutcome::Ready {
+                url,
+                download_id: tr_id,
+            });
+        }
+        if entry.get("status").and_then(Value::as_str) != Some("error") {
+            return Ok(NzbPlayOutcome::Pending {
+                download_id: (!tr_id.is_empty()).then_some(tr_id),
+            });
         }
     }
 
@@ -49,7 +58,7 @@ pub async fn resolve_nzb(
     let body = multipart_nzb_body(
         boundary,
         &[("apikey", api_key)],
-        &format!("{guid}.nzb"),
+        &transfer_name(guid),
         nzb_bytes,
     );
     let url = format!("{}/transfer/create", pm.base);
@@ -83,7 +92,7 @@ pub async fn resolve_nzb(
         if attempt > 0 && !poll_wait.is_zero() {
             tokio::time::sleep(poll_wait).await;
         }
-        if let Some(entry) = find_transfer(pm, api_key, &tr_id).await? {
+        if let Some(entry) = find_transfer(pm, api_key, Some(&tr_id), guid).await? {
             if let Some(url) = resolve_finished(pm, api_key, &entry, hint).await? {
                 return Ok(NzbPlayOutcome::Ready {
                     url,
@@ -105,11 +114,26 @@ pub async fn resolve_nzb(
     })
 }
 
-async fn find_transfer(
-    pm: &Premiumize,
-    api_key: &str,
-    tr_id: &str,
-) -> Result<Option<Value>, DebridError> {
+/// Nome do arquivo enviado — e, por consequência, do transfer na conta.
+pub fn transfer_name(guid: &str) -> String {
+    format!("{}.nzb", guid.trim().to_ascii_lowercase())
+}
+
+/// `guid` de um transfer criado por este addon (`<guid>.nzb`); `None` para
+/// qualquer outro transfer da conta (torrent, NZB enviado à mão…).
+pub fn guid_of_transfer(entry: &Value) -> Option<String> {
+    let name = entry.get("name").and_then(Value::as_str)?.trim();
+    let stem = name
+        .strip_suffix(".nzb")
+        .or_else(|| name.strip_suffix(".NZB"))?;
+    let ok = (8..=64).contains(&stem.len())
+        && stem
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    ok.then(|| stem.to_ascii_lowercase())
+}
+
+async fn list_transfers(pm: &Premiumize, api_key: &str) -> Result<Vec<Value>, DebridError> {
     let url = format!("{}/transfer/list?apikey={api_key}", pm.base);
     let res = pm
         .client
@@ -122,16 +146,65 @@ async fn find_transfer(
             abort_safe: false,
         })
         .await?;
-    let transfers = res
+    Ok(res
         .and_then(|v| v.get("transfers").cloned())
         .and_then(|v| match v {
             Value::Array(arr) => Some(arr),
             _ => None,
         })
-        .unwrap_or_default();
+        .unwrap_or_default())
+}
+
+/// O transfer pelo id (quando lembrado) ou, sem ele, pelo nome `<guid>.nzb`.
+/// Entre vários do mesmo guid, o que não falhou vence.
+async fn find_transfer(
+    pm: &Premiumize,
+    api_key: &str,
+    tr_id: Option<&str>,
+    guid: &str,
+) -> Result<Option<Value>, DebridError> {
+    let transfers = list_transfers(pm, api_key).await?;
+    if let Some(id) = tr_id {
+        if let Some(hit) = transfers
+            .iter()
+            .find(|t| t.get("id").and_then(Value::as_str) == Some(id))
+        {
+            return Ok(Some(hit.clone()));
+        }
+    }
+    let guid = guid.trim().to_ascii_lowercase();
+    let mut same: Vec<&Value> = transfers
+        .iter()
+        .filter(|t| guid_of_transfer(t).as_deref() == Some(guid.as_str()))
+        .collect();
+    same.sort_by_key(|t| t.get("status").and_then(Value::as_str) == Some("error"));
+    Ok(same.first().map(|t| (*t).clone()))
+}
+
+/// Guids (dentre `guids`) com transfer TERMINADO na conta: o único ⚡
+/// verdadeiro do Usenet no Premiumize. O serviço não tem cache de NZB — o
+/// `cache/check` diz "não" para qualquer identificador e reenviar o mesmo
+/// `.nzb` baixa tudo de novo (medido em 2026-12-14) —, então "pronto" só pode
+/// ser "já baixado nesta conta". Uma chamada por busca.
+pub async fn ready_guids(
+    pm: &Premiumize,
+    api_key: &str,
+    guids: &[String],
+) -> Result<HashSet<String>, DebridError> {
+    if pm.base.is_empty() || guids.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let wanted: HashSet<String> = guids
+        .iter()
+        .map(|g| g.trim().to_ascii_lowercase())
+        .collect();
+    let transfers = list_transfers(pm, api_key).await?;
     Ok(transfers
-        .into_iter()
-        .find(|t| t.get("id").and_then(Value::as_str) == Some(tr_id)))
+        .iter()
+        .filter(|t| t.get("status").and_then(Value::as_str) == Some("finished"))
+        .filter_map(guid_of_transfer)
+        .filter(|g| wanted.contains(g))
+        .collect())
 }
 
 async fn resolve_finished(
@@ -267,69 +340,5 @@ async fn list_folder_files(
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::HashMap;
-
-    use axum::extract::Query;
-    use axum::routing::get;
-    use axum::{Json, Router};
-    use serde_json::json;
-    use tokio::net::TcpListener;
-
-    use super::*;
-    use crate::HttpClient;
-
-    async fn folder_list(Query(q): Query<HashMap<String, String>>) -> Json<Value> {
-        // Raiz: só um .nfo e a pasta da release; o vídeo mora na subpasta.
-        match q.get("id").map(String::as_str) {
-            Some("root") => Json(json!({"status": "success", "content": [
-                {"type": "file", "name": "info.nfo", "size": 2000, "link": "https://cdn/nfo"},
-                {"type": "folder", "name": "Filme.2024.1080p", "id": "sub"}
-            ]})),
-            Some("sub") => Json(json!({"status": "success", "content": [
-                {"type": "file", "name": "Filme.2024.1080p.mkv", "size": 4_000_000_000u64, "link": "https://cdn/filme"}
-            ]})),
-            _ => Json(json!({"status": "success", "content": []})),
-        }
-    }
-
-    async fn pm_mock() -> Premiumize {
-        let app = Router::new().route("/folder/list", get(folder_list));
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let addr = listener.local_addr().expect("addr");
-        tokio::spawn(async move {
-            let _ = axum::serve(listener, app).await;
-        });
-        let mut pm = Premiumize::new(HttpClient::new().expect("http"));
-        pm.base = format!("http://{addr}");
-        pm
-    }
-
-    #[tokio::test]
-    async fn transfer_pronto_acha_video_dentro_de_subpasta() {
-        let pm = pm_mock().await;
-        let entry = json!({"status": "finished", "folder_id": "root"});
-        let url = resolve_finished(&pm, "k", &entry, &PlayHint::default())
-            .await
-            .expect("ok");
-        assert_eq!(url.as_deref(), Some("https://cdn/filme"));
-    }
-
-    #[tokio::test]
-    async fn sem_download_lembrado_e_sem_nzb_pede_o_nzb_sem_rede() {
-        let mut pm = Premiumize::new(HttpClient::new().expect("http"));
-        pm.base = "http://127.0.0.1:9".into();
-        let out = resolve_nzb(
-            &pm,
-            "k",
-            "a08d5e832204d168af67d033ae7e2236",
-            None,
-            &PlayHint::default(),
-            None,
-            Duration::ZERO,
-        )
-        .await
-        .expect("ok");
-        assert_eq!(out, NzbPlayOutcome::NeedNzb);
-    }
-}
+#[path = "premiumize_usenet_tests.rs"]
+mod tests;

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-test('runtime defaults injeta nzbgeek apenas quando habilitado com chave e fora de demo', async () => {
+test('runtime defaults NÃO injeta nzbgeek: o Usenet nasce desligado mesmo habilitado com chave', async () => {
   const { default: cfg } = await import('../src/config.js');
   const { defaults } = await import('../src/runtime.js');
   const prevEnabled = cfg.nzbgeek.enabled;
@@ -17,7 +17,7 @@ test('runtime defaults injeta nzbgeek apenas quando habilitado com chave e fora 
     cfg.nzbgeek.apiKey = 'secret-nzb-key';
     cfg.provider = 'jackett';
     const d = defaults();
-    assert.ok(d.providers.includes('nzbgeek'));
+    assert.equal(d.providers.includes('nzbgeek'), false);
     assert.ok(d.providers.includes('jackett'));
 
     cfg.provider = 'demo';
@@ -29,12 +29,18 @@ test('runtime defaults injeta nzbgeek apenas quando habilitado com chave e fora 
   }
 });
 
-test('cache-keys e cache-quotas registram navail, nzbdl e nzbf', async () => {
-  const { NAMESPACE_VERSIONS } = await import('../src/utils/cache-keys.js');
+test('nzbdl é do gateway: versionado, Rust-owned e fora do L1 do Node', async () => {
+  const { NAMESPACE_VERSIONS, RUST_OWNED, isForeignKey, prefix } = await import('../src/utils/cache-keys.js');
   const { QUOTAS } = await import('../src/utils/cache-quotas.js');
-  for (const ns of ['navail', 'nzbdl', 'nzbf'] as const) {
-    assert.equal((NAMESPACE_VERSIONS as Record<string, string>)[ns], 'v1');
-    assert.ok(QUOTAS[ns] > 0);
+  const versions = NAMESPACE_VERSIONS as Record<string, string>;
+  assert.equal(versions.nzbdl, 'v1');
+  assert.ok((RUST_OWNED as readonly string[]).includes('nzbdl'));
+  assert.equal(isForeignKey(`${prefix('nzbdl')}premiumize:0123456789abcdef:${'a'.repeat(32)}`), true);
+  // Sem leitor nem escritor: navail (não há cache de NZB no serviço) e nzbf
+  // (memória do processo) não existem como namespace.
+  for (const ns of ['navail', 'nzbf']) {
+    assert.equal(versions[ns], undefined);
+    assert.equal(QUOTAS[ns], undefined);
   }
 });
 

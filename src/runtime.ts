@@ -103,7 +103,9 @@ function defaultProviders(): string[] {
   if (base.includes('demo')) return ['demo'];
   const hasKnownSearchProvider = base.some((name) => ['jackett', 'prowlarr', 'torrentio', 'nzbgeek'].includes(name));
   if (config.torrentio.enabled && config.torrentio.defaultOn && hasKnownSearchProvider && !base.includes('torrentio')) base.push('torrentio');
-  if (config.nzbgeek.enabled && Boolean(config.nzbgeek.apiKey) && hasKnownSearchProvider && !base.includes('nzbgeek')) base.push('nzbgeek');
+  // NZBGeek NÃO entra por padrão: o primeiro play de um NZB espera minutos
+  // (o Premiumize baixa tudo, sem cache) e cada busca gasta a cota diária do
+  // operador. Só quem liga o botão na /configure leva `nzbgeek` no link.
   return base.length ? base : ['demo'];
 }
 

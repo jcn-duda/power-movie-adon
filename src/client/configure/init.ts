@@ -52,6 +52,11 @@ function updateNzbgeekAvailability(): void {
   const ds = el.debridService?.value || '';
   const ok = ds === 'torbox' || ds === 'premiumize';
   el.nzbgeekToggle.disabled = !ok;
+  // Desabilitado aparece DESLIGADO: botão aceso com "disponível apenas com
+  // TorBox ou Premiumize" dizia o contrário do que o link faz (o
+  // `providerChoice` já tira o nzbgeek fora desses serviços). A escolha fica
+  // guardada em `state.nzbgeekOn` e volta se o usuário trocar para TB/PM.
+  setOn(el.nzbgeekToggle, ok && state.nzbgeekOn);
   el.nzbgeekNote.textContent = ok
     ? 'Streams Usenet via NZBGeek (TorBox/Premiumize) — amplia cobertura global sem afetar vagas BR.'
     : 'Disponível apenas com TorBox ou Premiumize.';

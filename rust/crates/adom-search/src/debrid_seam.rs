@@ -241,6 +241,27 @@ impl DebridCheck for AdapterDebridCheck {
         self.ensure_memo(None);
     }
 
+    fn nzb_ready(&mut self, guids: &[String]) -> HashSet<String> {
+        if guids.is_empty() || self.api_key.is_empty() || self.service != "premiumize" {
+            // TorBox ainda não foi medido: sem prova, sem ⚡.
+            return HashSet::new();
+        }
+        let Ok(http) = adom_debrid::HttpClient::new() else {
+            return HashSet::new();
+        };
+        let pm = adom_debrid::premiumize::Premiumize::new(http);
+        // Teto próprio e curto: é UM `transfer/list` (~300 ms medidos) e a
+        // resposta não espera por ele — estourou, a lista sai sem ⚡.
+        let cap = self
+            .timeout
+            .map_or(NZB_READY_TIMEOUT, |t| t.min(NZB_READY_TIMEOUT));
+        let lookup = adom_debrid::premiumize_usenet::ready_guids(&pm, &self.api_key, guids);
+        match block_on(tokio::time::timeout(cap, lookup)) {
+            Ok(Ok(ready)) => ready,
+            _ => HashSet::new(),
+        }
+    }
+
     fn check(&mut self, stream: &RankingStream) -> DebridAnswer {
         let Some(hash) = stream.info_hash.as_deref().filter(|h| !h.is_empty()) else {
             return DebridAnswer::Unknown;
@@ -252,6 +273,9 @@ impl DebridCheck for AdapterDebridCheck {
         }
     }
 }
+
+/// Teto da consulta de NZB pronto na conta (Premiumize `transfer/list`).
+const NZB_READY_TIMEOUT: Duration = Duration::from_millis(1_500);
 
 /// `Unknown` honesto: sem resposta fechada não há `Missing`.
 fn unknown_outcome() -> CheckOutcome {

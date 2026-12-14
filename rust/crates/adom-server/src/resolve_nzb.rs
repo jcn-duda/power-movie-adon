@@ -23,7 +23,10 @@ use crate::resolve_hint::{ep_parts, parse_hint_json};
 use crate::resolve_native::{debrid_config, defaults_from_env};
 
 const NZBF_TTL_MS: i64 = 5 * 60_000;
-const NZBDL_TTL_SECS: i64 = 2 * 3600;
+/// Lembrança do download no debrid. Longa de propósito: o download continua
+/// na conta até alguém apagar, e o id velho só custa uma consulta (o
+/// adaptador não acha → `NeedNzb` → cria de novo).
+const NZBDL_TTL_SECS: i64 = 3 * 24 * 3600;
 
 static NZB_FILE_MEMO: OnceLock<Mutex<HashMap<String, (Vec<u8>, i64)>>> = OnceLock::new();
 static NZB_DL_MEMO: OnceLock<Mutex<HashMap<String, (String, i64)>>> = OnceLock::new();
@@ -209,9 +212,12 @@ fn dl_cache_key(service: &str, api_key: &str, guid: &str) -> String {
     format!("nzbdl:v1:{service}:{hash:016x}:{guid}")
 }
 
+/// Memória do processo na frente; o KV nativo do `cache.db` atrás, para a
+/// lembrança sobreviver ao deploy (o TorBox não tem como achar o download
+/// pelo guid; sem isto cada deploy fazia o próximo play baixar 5 GB de novo).
 fn get_dl_memo(key: &str) -> Option<String> {
     let now = now_ms();
-    NZB_DL_MEMO
+    let local = NZB_DL_MEMO
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
         .ok()
@@ -219,11 +225,32 @@ fn get_dl_memo(key: &str) -> Option<String> {
             m.get(key)
                 .filter(|(_, exp)| *exp > now)
                 .map(|(v, _)| v.clone())
-        })
+        });
+    if local.is_some() {
+        return local;
+    }
+    let kv = adom_debrid::native_kv::production_kv()?;
+    let id = kv
+        .get_json(key, now)
+        .ok()
+        .flatten()
+        .and_then(|v| v.get("id").and_then(|id| id.as_str()).map(str::to_string))
+        .filter(|id| !id.is_empty())?;
+    remember_local(key, &id, now);
+    Some(id)
 }
 
 fn set_dl_memo(key: &str, val: &str) {
     let now = now_ms();
+    remember_local(key, val, now);
+    if let Some(kv) = adom_debrid::native_kv::production_kv() {
+        if let Err(err) = kv.put_json(key, &serde_json::json!({ "id": val }), NZBDL_TTL_SECS, now) {
+            eprintln!("[nzb] lembrança do download não persistiu: {err}");
+        }
+    }
+}
+
+fn remember_local(key: &str, val: &str, now: i64) {
     if let Ok(mut map) = NZB_DL_MEMO
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()

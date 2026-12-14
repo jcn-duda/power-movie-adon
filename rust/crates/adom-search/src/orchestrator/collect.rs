@@ -190,8 +190,12 @@ impl CollectJob {
         match source {
             "jackett" | "prowlarr" => self.provider_selected(source),
             "torrentio" => self.provider_selected("torrentio"),
+            // Só com `nzbgeek` EXPLÍCITO no `p`: lista vazia (instalação sem
+            // config) não liga o Usenet — o default é desligado, porque o
+            // primeiro play espera minutos e cada busca gasta a cota diária
+            // do operador. `both` também não o inclui.
             "nzbgeek" => {
-                self.provider_selected("nzbgeek")
+                self.providers.iter().any(|provider| provider == "nzbgeek")
                     && matches!(self.debrid_service.as_str(), "torbox" | "premiumize")
             }
             "mico" => {
