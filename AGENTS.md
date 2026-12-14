@@ -66,7 +66,9 @@ trabalho de código é em `src/`.
   O TS que sobra é **I/O e rede** (fetch/HTTP, disco, processos) mais o
   **vocabulário exportado** (listas/constantes e os wrappers finos que chamam o
   núcleo) — mexeu numa régua, mexa no `adom-core`; o `src/` só transporta.
-  Goldens cujo corpo TS saiu daqui são conferidos contra o TS do `esm`
+  Goldens cujo corpo TS saiu daqui são conferidos contra o TS do `esm` — hoje
+  a tag `oraculo-esm` (o branch saiu em 2026-12-09; o worktree irmão nasce com
+  `git worktree add ../adom-esm oraculo-esm`)
   (`scripts/golden/run-esm-golden.mjs`): títulos, parsers do crawl,
   filtros (`release-filters`, `inventory-filter`, `series-episode-filter`) e,
   desde o G6, áudio/rótulos (`audio-presentation`, `pt-audio-guards`,
@@ -104,8 +106,8 @@ trabalho de código é em `src/`.
   Medido (2026-11-01, estágio Rust): alterar `adom-server`/`adom-core` leva
   31–35 s, contra 261–275 s sem incremental; do zero, 322 s. Com incremental o
   binário fica menos otimizado: não meça desempenho nessa imagem.
-- **Onde o Rust já substituiu o TS, o TS saiu** (a versão TS segue no branch
-  `esm`, que é o oráculo dos goldens): os **nove resolvers** (oito BR + o
+- **Onde o Rust já substituiu o TS, o TS saiu** (a versão TS segue na tag
+  `oraculo-esm`, que é o oráculo dos goldens): os **nove resolvers** (oito BR + o
   TorrentGalaxy, que é global) são o binário `adom-resolvers` (portas
   8700–8708, supervisionado pelo entrypoint; o `src/br-resolvers.ts` só lista e
   testa) e o **raspador dos nove sites** (oito cards + Mico) é o sidecar
@@ -935,8 +937,11 @@ Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
 
 ## Git
 
-Branch de trabalho: `rust` (o `esm` é o oráculo dos goldens, no checkout
-irmão `E:/adom-esm`). **Push em `rust` é deploy:** a VPS (`ssh vps38`, `~/adom`)
-puxa o `rust` a cada 5 min e rebuilda (~50 min); ver `DEPLOY.md` §9. Commits em português com prefixo convencional
+Branch de trabalho: `develop` — o repositório tem só `develop` e `main` desde
+2026-12-09 (`rust` e `esm` foram apagados; o TS do `esm` é a tag
+`oraculo-esm`, oráculo dos goldens no checkout irmão `E:/adom-esm`). Não crie
+branch de longa duração. **Push em `develop` é deploy:** a VPS (`ssh vps38`,
+porta 2222, `~/adom`) puxa a `origin/develop` a cada 5 min e rebuilda
+(~50 min); ver `DEPLOY.md` §9. Commits em português com prefixo convencional
 (`feat:`, `fix:`). `.env` é ignorado e **contém chaves reais** — nunca faça
 commit nem cole seu conteúdo.

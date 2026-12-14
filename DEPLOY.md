@@ -390,7 +390,7 @@ está no código.
 
 ## 9. Deploy automático (pull da VPS)
 
-Todo push em `rust` entra no ar em até 5 minutos: um cron do
+Todo push em `develop` entra no ar em até 5 minutos: um cron do
 usuário da VPS roda `~/adom-deploy.sh`, que faz `git fetch` e, havendo commit
 novo, `checkout` + `docker compose up -d --build`. É pull, não push: o
 provedor só aceita a porta 22 vindo do IP do operador, então CI batendo de
@@ -401,6 +401,12 @@ bloqueados.
 > rust` + `checkout -f -B rust` — o deploy automático observa a `rust` (o `esm`
 > parou em 2026-10-24). O build leva uns 50 min: o commit `998e621e` entrou às
 > 15:25 e o log marcou o fim às 16:13.
+>
+> **Desde 2026-12-09 o branch observado é a `develop`** (`fetch`/`checkout` de
+> `origin/develop`; antes `origin/rust`). O repositório ficou só com `develop`
+> e `main`: `rust` e `esm` foram apagados, e o TS do `esm` sobrevive na tag
+> `oraculo-esm` (oráculo dos goldens, inclusive no CI). O SSH da VPS entra pela
+> porta 2222 — a 22 é filtrada no caminho.
 
 O script tem trava (`~/.adom-deploy.lock`) para o cron não sobrepor um build
 em andamento e registra tudo em `~/adom-deploy.log`. Para deploy na hora,

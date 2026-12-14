@@ -25,6 +25,17 @@ caminho de leitura).
 
 ## 0. Estado de execução (2026-10-28, branch `rust` @ `721512eb`)
 
+> **Atualização 2026-12-13 (`develop` @ `bc2eb08f`): as fases C e D abaixo
+> FECHARAM.** A fábrica de produção dos cinco serviços entrou no boot do worker
+> (`0159b9f2`: `spawn_with(None)` monta a de produção com
+> `AUTOFETCH_WORKER=on`, que é o default do compose) e as varreduras da
+> AllDebrid têm agendador nativo no gateway (`f24aefe5`, `al_sweeps_run.rs`,
+> com `DEBRID_AL_SWEEP_APPLY=on` no compose). `autofetch_batch`/`br_probe`/
+> `season_key`/`harvester_enqueue` não executam mais no Node (`7a8d6dfb`). O
+> "falta" desta seção é histórico; o estado vigente da migração está em
+> `docs/migracao-stream-rust.md`, "Estado em 2026-12-13". O branch `rust` deste
+> título não existe mais (só `develop`/`main` desde 2026-12-09).
+
 Hashtags tiradas de `git log --oneline` no próprio branch. O que não tem hash
 **não está entregue** — esta seção não antecipa fatia nenhuma; ela só marca o
 que o código já prova.

@@ -14,6 +14,39 @@ vence. `AGENTS.md` continua sendo a fonte dos invariantes.
 > F0–F4 abaixo são o **histórico da execução** — onde citam flags removidas,
 > elas aparecem como registro da época, não como knob.
 
+## Estado em 2026-12-13 (medido no código, `develop` @ `bc2eb08f`)
+
+O `/stream` é **só Rust** em produção: o compose fixa `GATEWAY=on` +
+`ROUTES_RUST=stream`, o gateway (`adom-server`) atende na 7000 e o `/stream`
+do Node (7100) responde 410. Os marcadores "experimental"/"PARCIAL" das
+seções F1–F2 abaixo são da época, não do estado atual.
+
+| Frente | Estado | Onde fechou |
+|---|---|---|
+| `/stream`, fontes, índice, metadados | nativos e incondicionais (série R) | R0–R8; metadados em 2026-10-31 |
+| `/resolve` com debrid | nativo e incondicional | F4.7 fase C |
+| Chupim (worker, sonda, season fill, evicção) | nativo; o TS saiu na B4 | fábrica de produção `0159b9f2` |
+| Varreduras da AllDebrid | agendador nativo no gateway | `f24aefe5` |
+| Efeitos de busca | **nenhum** kind executa no Node; a rota só valida e conta `nativeOnly` | `7a8d6dfb` |
+| Banco VIVO (`magnets.db`) | dono único no gateway; a família TS `magnet-bank*` foi cortada — o Node só transporta export/import | `57afd760`, `6e24e512` |
+| `mag`/`davail` | dono único no Rust; o Node usa a ponte napi e só segura o relógio da varredura (`mag-davail-sweep.ts`) | `64b2b908`, `24174741` |
+| L1 do Node | boot não sobe mais o `cache.db`; a faxina passou ao gateway | `ea0c368a`, `ba0a115c` |
+| Resolvers BR e raspador | binários `adom-resolvers` e `adom-sidecar`; o TS saiu | — |
+
+Tamanho medido: ~190 mil linhas de Rust (14 crates, sem testes) contra ~33 mil
+de TS em `src/`, das quais ~11 mil são o front (`src/client`), ~5,6 mil rotas e
+config e o resto, em boa parte, pontes `*-native.ts` e schemas da config ao vivo.
+
+**Ainda aberto:**
+- gate externo do §9.4 (16/16 **com hashes reais**, p50/p95 reais, play
+  externo por debrid) — nunca registrado como fechado; o corte foi para
+  produção com o corpus congelado (§R.3) como régua;
+- aceitação do Chupim em produção com duas contas de serviços diferentes
+  (Leva C1, item 5) e as duas divergências conhecidas da Leva C1 (fill no RD,
+  contador `readded`);
+- o oráculo dos goldens é a tag `oraculo-esm` desde 2026-12-09 (o branch `esm`
+  saiu): o worktree irmão nasce com `git worktree add ../adom-esm oraculo-esm`.
+
 ## Régua de aceite comum
 
 | Gate | Comando | Critério |
@@ -582,6 +615,10 @@ SQL do upsert em `magnet_bank_write`/`magnet_bank_upsert` (roteiro em
 
 ### O que falta
 
+> **Fechado (2026-11-02):** as duas linhas abaixo saíram — o corte da família
+> `magnet-bank*` (`57afd760`, `6e24e512`) e o dono único do `davail`
+> (`64b2b908`). A tabela fica como registro do que faltava em 2026-11-01.
+
 | namespace | hoje | falta |
 |---|---|---|
 | banco VIVO (`magnets.db`) | dono único no gateway (F3.3): captura, leitura da busca e import nativos; painel lendo pela admin (`GET /magnet-bank/status`/`/search`) | corte final da família TS `magnet-bank*` — leituras residuais do play/inventário e os módulos mortos (plano em `docs/superpowers/plans/2026-11-01-banco-vivo-corte.md`) |
@@ -833,14 +870,15 @@ só "tem stream tocável", não paridade BR+cotas.
 
 ### R.4 — O que ficou fora da remoção
 
-- **Efeitos** (`EFFECTS_RUST`, default ON): o Rust emite; a rota
-  `/internal/search/effects` só executa `rd_warmer` (fallback do sink nativo) e
-  `harvester_enqueue`. Os kinds de trabalho (`autofetch_batch`, `br_probe`,
-  `season_key`) têm dono nativo desde a B4: o Node apenas os aceita na forma e
-  conta em `nativeOnly`, sem executar.
+- **Efeitos** (`EFFECTS_RUST`, default ON): o Rust emite e executa. Desde
+  `7a8d6dfb` (2026-10-30) a rota `/internal/search/effects` não executa
+  **nenhum** kind — `rd_warmer` e `harvester_enqueue` também passaram aos
+  donos nativos (sink do warmer RD e fila do colhedor do gateway); o Node só
+  valida a forma e conta em `nativeOnly`.
 - **Feed de holds** da AllDebrid (`/internal/debrid/holds`, removida em 2026-10-30; o gateway calcula os fatos em `al_cleanup_facts`).
 - **Banco VIVO** (`magnets.db`), `raw:v1` e `davail` — caminhos que a série R
-  não moveu de dono.
+  não moveu de dono (o banco VIVO e o `davail` fecharam depois, em 2026-11-02;
+  ver "Estado em 2026-12-13" no topo).
 - **Rotas internas vivas**: `POST /internal/search/effects` e
   `GET /internal/activity`. O `POST /internal/search/meta` saiu no passo 3 do
   corte de 2026-10-31 (metadados nativos); o `POST /internal/crawl-result` saiu na T3-L3
