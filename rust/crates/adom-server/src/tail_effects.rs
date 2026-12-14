@@ -177,8 +177,9 @@ impl NativeTailEffects {
                 if queue.submit(&effect.kind, &scope, &effect.payload) {
                     return Routed::Native;
                 }
+                // O Node só conta em `nativeOnly`: este trabalho NÃO roda.
                 eprintln!(
-                    "[effects] {} recusado pelo canal; segue ao Node",
+                    "[effects] {} PERDIDO: canal do worker cheio (o Node não executa)",
                     effect.kind
                 );
                 return Routed::Deferred;

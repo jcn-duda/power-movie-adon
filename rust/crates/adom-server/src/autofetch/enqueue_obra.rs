@@ -50,7 +50,7 @@ use crate::autofetch::enqueue_items::Item;
 
 /// Config viva do teto por obra, medida em [`LivePolicy`] com os defaults e
 /// clamps do TS (`config/debrid.ts:208,215`, `config/debrid-autofetch-seeds.ts:16,27`).
-pub(super) fn live_config(live: &LivePolicy) -> ObraLiveConfig {
+pub(in crate::autofetch) fn live_config(live: &LivePolicy) -> ObraLiveConfig {
     ObraLiveConfig {
         auto_fetch_max: live.max_attempts as f64,
         auto_fetch_top_seeds_max: live.top_seeds_max as f64,
@@ -195,7 +195,7 @@ pub(super) fn marker_meta(
 
 /// `/^tt\d+$/` do TS (`src/providers/autofetch-evict.ts:111`): o prefixo `tt`
 /// seguido de AO MENOS um dígito e nada mais.
-fn valid_imdb(imdb: &str) -> bool {
+pub(in crate::autofetch) fn valid_imdb(imdb: &str) -> bool {
     imdb.strip_prefix("tt")
         .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|c| c.is_ascii_digit()))
 }
@@ -229,7 +229,6 @@ impl ObraGate {
         attempt: &CascadeAttempt,
         now_ms: i64,
     ) -> Result<Gate, String> {
-        let store = ObraStoreV3::new(kv);
         let input = ObraReservationInput {
             identity: identity.clone(),
             pool: attempt.pool.as_str().to_string(),
@@ -238,16 +237,29 @@ impl ObraGate {
             slot_limit: attempt.slot_limit.map(|value| value as f64),
             quality: attempt.quality.clone(),
         };
-        Ok(match self.lock().reserve(&store, &input, cfg, now_ms)? {
+        Ok(match self.reserve_input(kv, &input, cfg, now_ms)? {
             Some(lease) => Gate::Granted(lease),
             None => Gate::Closed,
         })
     }
 
+    /// Reserva com a entrada já montada — o dreno da fila monta a sua a partir
+    /// do candidato persistido (`autofetch-drain.ts:89`). `None` = teto fechado.
+    pub(in crate::autofetch) fn reserve_input(
+        &self,
+        kv: &NativeKv,
+        input: &ObraReservationInput,
+        cfg: &ObraLiveConfig,
+        now_ms: i64,
+    ) -> Result<Option<ObraLeaseV3>, String> {
+        let store = ObraStoreV3::new(kv);
+        self.lock().reserve(&store, input, cfg, now_ms)
+    }
+
     /// `commitObra`: grava o registro ANTES de soltar a reserva, para uma falha
     /// do KV não abrir vaga sem registro. O TTL do registro é a JANELA
     /// (`autoFetchTtl`), não o TTL do marker.
-    pub(super) fn commit(
+    pub(in crate::autofetch) fn commit(
         &self,
         kv: &NativeKv,
         lease: &ObraLeaseV3,
@@ -262,7 +274,7 @@ impl ObraGate {
 
     /// `releaseObra`: devolve a vaga. Idempotente por desenho (o lease carrega
     /// o próprio id).
-    pub(super) fn release(&self, lease: &ObraLeaseV3) {
+    pub(in crate::autofetch) fn release(&self, lease: &ObraLeaseV3) {
         self.lock().release(lease);
     }
 }

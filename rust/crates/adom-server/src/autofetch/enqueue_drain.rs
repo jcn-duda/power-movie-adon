@@ -14,9 +14,8 @@
 
 use adom_autofetch::v3::{
     drain_next, finish_drain_selection, marker_value, DrainBlock, DrainDecision, DrainGates,
-    DrainNext, QueueCandidate, QueueV3,
+    DrainNext, ObraLeaseV3, QueueCandidate, QueueV3,
 };
-use adom_core::SkipReason;
 use adom_index::NativeKv;
 
 use std::collections::BTreeMap;
@@ -106,7 +105,9 @@ pub(crate) async fn drain_one(
         refusals: 0,
         max_refusals: 3,
     };
-    let selected = drain_next::<(), String>(
+    // Teto por obra (`takeDrainCandidate`): obra cheia ADIA o candidato.
+    let obra_cfg = super::enqueue::obra::live_config(&live_policy);
+    let selected = drain_next::<ObraLeaseV3, String>(
         &gates,
         queue_items,
         |candidate| {
@@ -117,7 +118,17 @@ pub(crate) async fn drain_one(
                     .is_some())
         },
         |candidate| Ok(quality.defers(candidate)),
-        |_| Ok(Some(())),
+        |candidate| {
+            obra::reserve(
+                holds,
+                kv,
+                &obra_cfg,
+                (adapter, account),
+                search_key,
+                candidate,
+                now_ms,
+            )
+        },
     )?;
     let selection = match selected {
         DrainNext::Blocked { reason, queue } => {
@@ -133,7 +144,7 @@ pub(crate) async fn drain_one(
         DrainDecision::Start {
             candidate,
             remaining,
-            ..
+            lease,
         } => {
             let started = start(
                 kv,
@@ -143,12 +154,17 @@ pub(crate) async fn drain_one(
                 debrid,
                 (adapter, account),
                 search_key,
-                &candidate,
+                (&candidate, &lease),
                 remaining,
-                live_policy.hourly_limit,
+                (live_policy.hourly_limit, live_policy.obra_ttl_seconds),
                 now_ms,
             )
-            .await?;
+            .await;
+            // Qualquer saída sem aceite devolve a vaga (o commit já a soltou).
+            if !matches!(&started, Ok(report) if report.started.is_some()) {
+                obra::release(holds, &lease);
+            }
+            let started = started?;
             if let Some(hash) = started.started.clone() {
                 // Como o `drainNext` do TS (`lot.hashes.add`): o iniciado entra
                 // no recheck — sem isso a morte dele nunca era vista.
@@ -183,7 +199,10 @@ pub(crate) async fn drain_one(
                 ..DrainReport::default()
             })
         }
-        DrainDecision::Requeue { queue: rest, .. } => {
+        DrainDecision::Requeue {
+            queue: rest, lease, ..
+        } => {
+            obra::release(holds, &lease);
             persist(
                 &queue,
                 policy,
@@ -225,9 +244,9 @@ async fn start(
     debrid: &dyn adom_autofetch::v3::AutofetchDebrid<Error = String>,
     scope: (&str, &str),
     search_key: &str,
-    candidate: &QueueCandidate,
+    (candidate, lease): (&QueueCandidate, &ObraLeaseV3),
     remaining: Vec<QueueCandidate>,
-    hourly_limit: usize,
+    (hourly_limit, obra_ttl_seconds): (usize, i64),
     now_ms: i64,
 ) -> Result<DrainReport, String> {
     let (adapter, account) = scope;
@@ -288,10 +307,28 @@ async fn start(
             adapter,
             account,
             &candidate.info_hash,
-            &marker_value(true, transfer.as_deref(), None, now_ms),
+            &marker_value(
+                true,
+                transfer.as_deref(),
+                obra::marker_meta(adapter, candidate, lease, now_ms).as_ref(),
+                now_ms,
+            ),
             policy.marker_ttl_seconds,
             now_ms,
         ) {
+            holds.release(account, &candidate.info_hash);
+            return Err(err);
+        }
+        let committed = obra::commit(
+            holds,
+            kv,
+            lease,
+            candidate,
+            transfer.as_deref(),
+            obra_ttl_seconds,
+            now_ms,
+        );
+        if let Err(err) = committed {
             holds.release(account, &candidate.info_hash);
             return Err(err);
         }
@@ -326,44 +363,18 @@ async fn start(
     })
 }
 
-fn persist(
-    queue: &QueueV3<'_>,
-    policy: Policy,
-    scope: (&str, &str),
-    search_key: &str,
-    candidates: &[QueueCandidate],
-    now_ms: i64,
-) -> Result<(), String> {
-    if candidates.is_empty() {
-        queue.drop_queue(search_key)?;
-        return Ok(());
-    }
-    queue
-        .write_queue(
-            search_key,
-            candidates,
-            policy.queue_ttl_seconds,
-            policy.queue_depth,
-            Some(scope),
-            now_ms,
-        )
-        .map(|_| ())
-}
+#[path = "enqueue_drain_queue.rs"]
+mod queue_io;
+use queue_io::{block_label, persist};
 
-fn block_label(reason: DrainBlock) -> &'static str {
-    match reason {
-        DrainBlock::Disabled => "drain-disabled",
-        DrainBlock::Paused => SkipReason::Paused.as_str(),
-        DrainBlock::Empty => "empty",
-        DrainBlock::NoAdapter => "no-adapter",
-        DrainBlock::Budget => SkipReason::Budget.as_str(),
-        DrainBlock::RdCooldown => "rd-cooldown",
-        DrainBlock::Account => SkipReason::AccountGate.as_str(),
-        DrainBlock::Refusals => "refusals",
-    }
-}
+#[path = "enqueue_drain_obra.rs"]
+mod obra;
 
 // Memo da conta e early-return da fila vazia: arquivo próprio pela catraca.
 #[cfg(test)]
 #[path = "enqueue_drain_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "enqueue_drain_obra_tests.rs"]
+mod obra_tests;

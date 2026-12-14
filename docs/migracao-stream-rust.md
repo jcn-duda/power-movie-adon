@@ -40,12 +40,29 @@ de TS em `src/`, das quais ~11 mil são o front (`src/client`), ~5,6 mil rotas e
 config e o resto, em boa parte, pontes `*-native.ts` e schemas da config ao vivo.
 
 **Ainda aberto:**
-- gate externo do §9.4 (16/16 **com hashes reais**, p50/p95 reais, play
-  externo por debrid) — nunca registrado como fechado; o corte foi para
-  produção com o corpus congelado (§R.3) como régua;
-- aceitação do Chupim em produção com duas contas de serviços diferentes
-  (Leva C1, item 5); as duas divergências da Leva C1 (fill no RD e `readded`)
-  já estavam fechadas desde `2a5ea72b` (2026-10-29);
+- gate externo do §9.4 — **medido só no container local em 2026-12-14**
+  (imagem `892c38ab`, a VPS ficou de fora a pedido do operador). Amostra fixa
+  `scripts/bench/titles-100.json` com a config AllDebrid do operador (`dc=1`,
+  Chupim desligado), duas buscas por vez: 0 erro, p50 0,9 s, p95 15,0 s (10
+  filmes BR fora do índice esperaram vaga de coleta — `SEARCH_LIVE_MAX_CONCURRENT`
+  3 — até o prazo), ⚡ em 62/100 e dublado ⚡ em 49/100. Plays: 5/5 pela
+  Premiumize (302 ao CDN em 0,5–1,1 s, arquivo servido). Pela AllDebrid 0/4:
+  o próprio bench levou a conta a `MAGNET_TOO_MANY` (checar = subir magnet:
+  944 → 1.222 magnets, 94 → 221 ativos). Na 1ª rodada animes e parte das
+  séries voltaram P2P (sem `[AD]`); a repetição deu 35/35 `[AD⚡]` — causa
+  provável a mesma quota, sem log que prove. Falta a VPS e os 16/16 com
+  hashes reais;
+- aceitação do Chupim (Leva C1, item 5) — **parcial em 2026-12-14, local**:
+  duas contas de serviços diferentes (AllDebrid e Premiumize no cofre, com
+  aceites nas duas) e o dreno da represa pelo painel (`source: gateway`,
+  represa vazia) ok; a passagem de evicção com o kill-switch ligado NÃO
+  rodou (exige recriar o container e não havia candidato). O aceite achou
+  dois defeitos, corrigidos no mesmo dia: o canal do worker (64) transbordava
+  sob rajada e o trabalho caía no Node sem executor (53 perdidos em 90 min;
+  agora 1024), e o dreno da fila não reservava o teto da obra nem gravava o
+  registro `autofetch:v3:o:` e a meta do marker (`enqueue_drain_obra.rs`).
+  As duas divergências antigas da Leva C1 (fill no RD e `readded`) já
+  estavam fechadas desde `2a5ea72b` (2026-10-29);
 - o oráculo dos goldens é a tag `oraculo-esm` desde 2026-12-09 (o branch `esm`
   saiu): o worktree irmão nasce com `git worktree add ../adom-esm oraculo-esm`.
 
