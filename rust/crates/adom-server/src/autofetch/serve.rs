@@ -150,7 +150,7 @@ impl<'a> Engine<'a> {
             pass.errors.push(err);
         }
         loop {
-            match rx.try_recv() {
+            match self.control.backlog.receive(rx) {
                 Ok(Message::Batch(job)) => self.batch(&job, paused, now_ms, &mut pass).await,
                 Ok(Message::Drain) => self.drain_all(paused, now_ms, &mut pass).await,
                 // Canal vazio (ou fechado): a passagem de timers ainda vale.

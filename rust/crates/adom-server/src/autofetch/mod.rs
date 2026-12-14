@@ -42,6 +42,7 @@
 //! Rotas (montadas na admin do store, `127.0.0.1:8711`, loopback + token):
 //! `GET /autofetch`, `POST /autofetch/config|pause|drain|suppressed-drain`.
 
+mod backlog;
 mod boot;
 mod build;
 mod control;

@@ -537,9 +537,9 @@ o resto do código não conhece serviço específico. Resolução só no **play*
   `season_key` (`season_step`); a cada passagem, a represa `sup:`
   (`serve.rs:155` → `suppressed_step`) e a evicção F6 (`serve.rs:175-176`).
   Kind desconhecido vira `Skip("unknown-kind")` — não volta ao Node.
-  Canal cheio (`serve::CHANNEL_CAPACITY`, 1024) devolve o trabalho ao Node,
-  que NÃO executa: é perda (log `PERDIDO`). Com 64, uma rajada perdeu 53
-  em 90 min — não encolha o canal.
+  O canal de 1024 tem reserva FIFO de 256 trabalhos em RAM (`backlog.rs`).
+  Cada retirada reenvia o primeiro pendente. Canal fechado ou reserva esgotada
+  ainda perde trabalho (log `PERDIDO`). Reinício descarta as duas filas em RAM.
 - **O corpo TS do Chupim SAIU** (leva B4, 2026-10-28), como antes o dos
   resolvers e o do raspador. Em `src/providers/` o assunto virou **ponte e
   painel**: `autofetch.ts` (encolhido — reindexação no boot, `markerActive` de

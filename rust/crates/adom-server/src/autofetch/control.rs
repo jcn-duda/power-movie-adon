@@ -41,6 +41,7 @@ pub(crate) struct Control {
     last_error: Mutex<Option<String>>,
     skips: Mutex<BTreeMap<String, usize>>,
     live_counts: Mutex<Option<LiveCounts>>,
+    pub(super) backlog: super::backlog::Backlog,
     notify: Notify,
 }
 
@@ -54,6 +55,7 @@ impl Control {
             last_error: Mutex::new(None),
             skips: Mutex::new(BTreeMap::new()),
             live_counts: Mutex::new(None),
+            backlog: Default::default(),
             notify: Notify::new(),
         }
     }

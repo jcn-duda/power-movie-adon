@@ -261,22 +261,15 @@ impl AutofetchHandle {
         self.inner.harvest.get()
     }
 
-    /// Publica um lote no canal do laço. `false` = worker desligado, sem canal
-    /// ou fila cheia — quem publica decide o que fazer (hoje: nada).
-    ///
-    /// A ponte `autofetch` → `submit` no orquestrador é da leva do flip; até
-    /// lá só os testes usam este caminho.
-    #[allow(dead_code)]
+    /// Publicação sem espera pela rede. O consumidor repõe as vagas na ordem.
     pub(crate) fn submit(&self, job: Job) -> bool {
-        let Some(tx) = self.inner.tx.as_ref() else {
+        let (Some(tx), Some(control)) = (&self.inner.tx, &self.inner.control) else {
             return false;
         };
-        if tx.try_send(Message::Batch(job)).is_err() {
+        if !control.backlog.publish(tx, job) {
             return false;
         }
-        if let Some(control) = self.inner.control.as_ref() {
-            control.wake();
-        }
+        control.wake();
         true
     }
 
