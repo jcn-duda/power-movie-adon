@@ -14,6 +14,7 @@ import { crawlPause, crawlSimulate, crawlReprocessErrors, crawlReprocessNoWork, 
 // vira undefined (sem teto). Mora no módulo folha compartilhado para os dois
 // lados do despacho usarem a MESMA normalização, sem cópia que possa divergir.
 import { maxFromBody } from './dashboard-actions-shared.js';
+import { wrap as wrapRust } from '../debrid/rust-remote.js';
 // Ações do colhedor NATIVO (pausa/drenagem/limpeza): a fila, o worker e o
 // balde horário vivem no gateway Rust e o Node só repassa pela ponte.
 import { harvestPause, harvestDrain, harvestClearQueue, harvestConfigSet, harvestConfigReset } from './dashboard-actions-harvest.js';
@@ -183,7 +184,7 @@ const ACTIONS: Record<string, ActionHandler> = {
         fix: 'confira se a chave foi colada por inteiro, sem conteúdo extra',
       });
     }
-    const outcome = await services.debrid.testAccount(adapter, key);
+    const outcome = await services.debrid.testAccount(wrapRust(adapter), key);
     services.metrics.count(outcome.ok ? 'dashboard.debrid.account_test.ok' : 'dashboard.debrid.account_test.fail');
     // Log só service/result: credencial, last4 e impressão digital nunca entram.
     services.log.info(

@@ -253,10 +253,10 @@ test('dashboardAccounts reutiliza o memo para a conta do operador', async () => 
   config.debrid.dashboardAccountTtlMs = 60_000;
   try {
     const ler = () =>
-      runtime.run(
+      viaAccountBridge(() => runtime.run(
         { opts: { ...runtime.defaults(), debridService: 'premiumize', debridApiKey: 'chave-pm' }, encoded: 'cfg' },
         () => debrid.dashboardAccounts({ ok: true, service: 'premiumize' }),
-      ) as Promise<Record<string, any>>;
+      )) as Promise<Record<string, any>>;
     const first = await ler();
     const umVoo = mock.count();
     assert.ok(first.alldebrid, 'conta do operador entra no mapa');
@@ -312,6 +312,53 @@ test('memo: consulta pendurada para sempre não prende o inFlight — teto liber
     config.debrid.dashboardAccountTtlMs = saved.ttl;
     config.debrid.timeout = saved.timeout;
     config.debrid.dashboardAccountTimeoutMs = saved.dash;
+    resetAccountStatusMemo();
+  }
+});
+
+test('dashboardAccounts consulta a conta do operador pela ponte 8710', async () => {
+  resetAccountStatusMemo();
+  const saved = {
+    service: config.debrid.service,
+    apiKey: config.debrid.apiKey,
+    allowEnvKey: config.debrid.allowEnvKey,
+  };
+  config.debrid.service = 'alldebrid';
+  config.debrid.apiKey = 'chave-operador-d1';
+  config.debrid.allowEnvKey = true;
+  const realFetch = globalThis.fetch;
+  const realTimeout = AbortSignal.timeout;
+  AbortSignal.timeout = () => new AbortController().signal;
+  const hits: string[] = [];
+  const base = (process.env.DEBRID_INTERNAL_URL || 'http://127.0.0.1:8710').replace(/\/$/, '');
+  globalThis.fetch = (async (url: any, init: any) => {
+    const str = String(url);
+    if (str === `${base}/debrid/account`) {
+      hits.push(str);
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      assert.equal(body.service, 'alldebrid');
+      assert.equal(body.apiKey, 'chave-operador-d1');
+      return new Response(JSON.stringify({ magnets: 15, ready: 12, active: 3, error: 0 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`chamada direta inesperada: ${str}`);
+  }) as unknown as typeof globalThis.fetch;
+  try {
+    const accounts = await runtime.run(
+      { opts: { ...runtime.defaults(), debridService: 'premiumize', debridApiKey: 'chave-pm' }, encoded: 'cfg' },
+      () => debrid.dashboardAccounts({ ok: true, service: 'premiumize' }),
+    ) as Record<string, AccountStatusResult>;
+    assert.equal(hits.length, 1);
+    assert.equal(accounts.alldebrid?.ok, true);
+    assert.equal(accounts.alldebrid?.magnets, 15);
+  } finally {
+    globalThis.fetch = realFetch;
+    AbortSignal.timeout = realTimeout;
+    config.debrid.service = saved.service;
+    config.debrid.apiKey = saved.apiKey;
+    config.debrid.allowEnvKey = saved.allowEnvKey;
     resetAccountStatusMemo();
   }
 });

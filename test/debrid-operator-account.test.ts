@@ -10,13 +10,16 @@ import debrid from '../src/debrid/index.js';
 import { AuthError, RateLimitError } from '../src/debrid/common.js';
 import type { DebridAdapter } from '../types/domain.js';
 import { createTestServer } from './e2e/e2e-harness.js';
+import { bridgeAccountReply } from './helpers/rust-remote-stub.js';
 
 const TOKEN = 'tok-debrid-operator';
 let server: any;
 let receivedKey = '';
 let calls = 0;
+let bridgeHits = 0;
 let mode: 'ok' | 'auth' | 'rate' | 'timeout' = 'ok';
 const saved: Record<string, any> = {};
+const realFetch = globalThis.fetch;
 
 const ADAPTER = {
   id: 'accountfake',
@@ -48,11 +51,20 @@ before(async () => {
   config.jackett.testToken = TOKEN;
   config.debrid.dashboardAccountTimeoutMs = 20;
   debrid.BY_ID.set(ADAPTER.id, ADAPTER);
+  globalThis.fetch = (async (url: any, init: any) => {
+    const bridged = await bridgeAccountReply(String(url), init);
+    if (bridged) {
+      bridgeHits += 1;
+      return bridged;
+    }
+    return realFetch(url, init);
+  }) as unknown as typeof globalThis.fetch;
   server = await createTestServer(createApp().app);
 });
 
 after(async () => {
   await server.close();
+  globalThis.fetch = realFetch;
   debrid.BY_ID.delete(ADAPTER.id);
   config.jackett.testToken = saved.token;
   config.debrid.dashboardAccountTimeoutMs = saved.timeout;
@@ -87,7 +99,7 @@ test('debrid-account-test: exige token e valida serviço/chave sem confirm', asy
 });
 
 test('sucesso: usa a chave informada sem memo/persistência e nunca a ecoa', async () => {
-  mode = 'ok'; calls = 0; receivedKey = '';
+  mode = 'ok'; calls = 0; bridgeHits = 0; receivedKey = '';
   const secret = ' segredo-super-secreto-9876 ';
   const serviceBefore = config.debrid.service;
   const keyBefore = config.debrid.apiKey;
@@ -97,6 +109,7 @@ test('sucesso: usa a chave informada sem memo/persistência e nunca a ecoa', asy
   assert.equal(first.json.ok, true);
   assert.equal(receivedKey, secret.trim());
   assert.equal(calls, 2, 'teste pontual não usa memo');
+  assert.equal(bridgeHits, 2, 'teste pontual passa pela ponte 8710 (/debrid/account)');
   assert.equal(first.json.last4, '9876');
   assert.equal(first.json.fingerprint.length, 8);
   assert.equal(first.json.account.magnets, 42);

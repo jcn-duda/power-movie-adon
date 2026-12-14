@@ -4,6 +4,7 @@ import config from '../config.js';
 import * as log from '../utils/logger.js';
 import { accountScope } from '../utils/request-key.js';
 import { BY_ID, current } from './registry.js';
+import { wrap as wrapRust } from './rust-remote.js';
 import { UNUSABLE, failureReason } from './cache-check.js';
 import { settleWithin } from './account-settle.js';
 
@@ -378,13 +379,9 @@ async function dashboardAccounts(currentStatus: any) {
     accounts[active.id] = { ...currentStatus, service: active.id, label: active.label, fix: TIMEOUT_FIX };
   }
 
-  const operator = config.debrid.service ? BY_ID.get(config.debrid.service) || null : null;
-  if (
-    operator &&
-    operator.id !== active?.id &&
-    config.debrid.apiKey &&
-    config.debrid.envOperatorAccount
-  ) {
+  const rawOperator = config.debrid.service ? BY_ID.get(config.debrid.service) : null;
+  const operator = rawOperator ? wrapRust(rawOperator) : null;
+  if (operator && operator.id !== active?.id && config.debrid.apiKey && config.debrid.envOperatorAccount) {
     // Mesmo memo da conta ativa: abas concorrentes dividem a leitura do
     // operador também. O timeout continua por fora — memo hit resolve na
     // hora; fresh que estoura o prazo segue em fundo e alimenta o memo para
