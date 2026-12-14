@@ -6,6 +6,11 @@ docker-data
 data
 dist
 .git
+.env
+.env.*
+.claude
+.codex
+.cursor
 .qoder
 .kilo
 .agents

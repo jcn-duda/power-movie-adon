@@ -69,7 +69,8 @@ Praticamente todo trabalho de código acontece no **Adom**.
   derruba o container e o `restart: unless-stopped` recria tudo. O gateway
   (`adom-server`, 7000) é **sempre** iniciado, em laço próprio de reinício
   (como o `adom-resolvers`): após 5 mortes seguidas ele derruba o container. O
-  sidecar do crawl também tem reinício próprio e **não** derruba o container.
+  sidecar do crawl fica fora do `wait -n`. Sua queda sinaliza unhealthy
+  sem derrubar o container e sem reinício próprio.
   Logs saem prefixados `[caddy]`, `[jackett]`, `[flaresolverr]`, `[addon]`,
   `[gateway]`.
 - Os nove `*-resolver` **não são containers** e **não são mais TS**: quem serve
@@ -82,9 +83,10 @@ Praticamente todo trabalho de código acontece no **Adom**.
   ambiente, com shims `*-resolver/server.ts` para o modo standalone — ficou no
   branch `esm`. O `resolvers/` ainda existe, mas só com o que o provider do
   BLUDV e o Mico usam.
-- O healthcheck do Dockerfile é **quádruplo** (`/manifest.json` na 7000 + API
-  do Jackett na 9117 + FlareSolverr na 8191 + API admin do Caddy na 2019, num
-  `node -e fetch` só). A API do Caddy fica em loopback e prova processo+config
+- O healthcheck (`scripts/docker-health.ts`) verifica `/manifest.json` na 7000
+  e 7100, `/health` do sidecar e dos resolvers ativos, Jackett na 9117,
+  FlareSolverr na 8191 e admin do Caddy na 2019 em paralelo.
+  A API do Caddy fica em loopback e prova processo+config
   sem depender de ACME/DNS; healthcheck que olha só o addon deixa os demais
   serviços mortos passarem despercebidos. **A sonda do Caddy vai com `Origin`
   explícito** (`http://127.0.0.1:2019`): a API admin faz origin check e o

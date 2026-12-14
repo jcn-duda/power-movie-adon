@@ -32,9 +32,10 @@ trabalho de código é em `src/`.
   servidor**.
 - **Docker de container único, tudo em loopback** (`127.0.0.1`): nenhum hostname
   de container sobrevive. `scripts/entrypoint.sh` supervisiona caddy → jackett →
-  flaresolverr → gateway (`adom-server`, 7000) → addon (Node, 7100); qualquer um
-  morrer derruba o container. Healthcheck quádruplo (7000, Jackett 9117, Flare
-  8191, API admin do Caddy 2019 **com `Origin` explícito**).
+  flaresolverr → gateway (`adom-server`, 7000) → addon (Node, 7100).
+  O healthcheck (`scripts/docker-health.ts`) cobre gateway, Node, sidecar,
+  resolvers ativos, Jackett 9117, Flare 8191 e API admin do Caddy 2019
+  **com `Origin` explícito**. O estado unhealthy sozinho não reinicia o container.
 - **Ponte Rust** (`rust/crates/adom-napi`, napi-rs): o Dockerfile compila o
   `.node` para musl (estágio `rustcore`, `-crt-static`) em `dist/rust/`; o
   `npm run build` o copia de `rust/target` depois de limpar `dist/`. O núcleo é

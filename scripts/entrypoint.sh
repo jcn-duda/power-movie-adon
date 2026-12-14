@@ -434,20 +434,23 @@ export CRAWL_NODE_URL=http://127.0.0.1:7100
 # Sidecar do raspador Rust: dono dos nove sites (o loop TS saiu), sobe sempre.
 # O `CRAWL_ENGINE=rust` é a trava do próprio binário (`adom_sidecar.rs`), não
 # um knob de operação.
-# O sidecar NÃO entra no `wait -n` abaixo: ele tem reinício próprio ou fica
-# fora do supervisionamento. O `wait -n` continua supervisionando só
-# caddy+jackett+flaresolverr+addon.
+# Fora do wait -n: falha do crawl sinaliza unhealthy sem derrubar o addon.
 echo "[entrypoint] iniciando sidecar adom-crawl"
 CRAWL_ENGINE=rust /app/dist/rust/adom-sidecar &
 SIDECAR_PID=$!
-# Aguarda sidecar ficar pronto (healthcheck)
-for i in $(seq 1 10); do
-    if curl -sf http://127.0.0.1:${CRAWL_SIDECAR_PORT:-7077}/health > /dev/null 2>&1; then
-        echo "[entrypoint] sidecar pronto"
-        break
+# O Alpine já traz wget. Limite a espera mesmo se o HTTP travar.
+wait_sidecar() {
+  local deadline=$((SECONDS + 10))
+  while (( SECONDS < deadline )) && kill -0 "$SIDECAR_PID" 2>/dev/null; do
+    if wget -q -T 1 -O /dev/null "http://127.0.0.1:${CRAWL_SIDECAR_PORT:-7077}/health"; then
+      echo "[entrypoint] sidecar pronto"
+      return 0
     fi
-    sleep 1
-done
+    sleep 0.2
+  done
+  echo "[entrypoint] sidecar indisponível no boot; continuando com crawl degradado" >&2
+}
+wait_sidecar
 
 # Laço de supervisão do adom-resolvers — só rodado com BR_RESOLVER_RUST não vazio.
 #

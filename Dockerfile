@@ -151,7 +151,7 @@ RUN chmod +x /app/entrypoint.sh
 # expostos só se o compose publicar 127.0.0.1:9117/8191.
 EXPOSE 7000 80 443
 
-# Os QUATRO serviços da stack: addon, Jackett, FlareSolverr e Caddy. A API
+# Gateway, Node, sidecar, resolvers ativos, Jackett, FlareSolverr e Caddy. A API
 # administrativa do Caddy fica só no loopback e confirma processo + config sem
 # acoplar o healthcheck ao desafio ACME/DNS do site público. 302 do Jackett
 # (login) conta como vivo.
@@ -159,7 +159,7 @@ EXPOSE 7000 80 443
 #  - a sonda do Caddy vai com `Origin` explícito: a API admin faz origin check
 #    e o fetch do Node não manda o header, então sem ele a resposta é
 #    403 ("client is not allowed to access from origin ''") e o container
-#    inteiro cairia em unhealthy com os quatro processos vivos.
+#    inteiro cairia em unhealthy com os processos vivos.
 #
 # Escopo, pra não confiar demais nisto:
 #  - o HEALTHCHECK sozinho NÃO reinicia nada aqui. `restart: unless-stopped`
@@ -171,6 +171,9 @@ EXPOSE 7000 80 443
 #    no meio de um desafio. Cobrir isso exigiria um request.get real a cada
 #    30s — caro e falso-positivo fácil.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
-  CMD node -e "Promise.all([...['http://127.0.0.1:7000/manifest.json','http://127.0.0.1:9117/','http://127.0.0.1:8191/'].map(u=>fetch(u,{redirect:'manual'})),fetch('http://127.0.0.1:2019/config/',{redirect:'manual',headers:{Origin:'http://127.0.0.1:2019'}})]).then(rs=>{for(const r of rs)if(!(r.ok||r.status<400))process.exit(1)}).catch(()=>process.exit(1))"
+  CMD ["node", "dist/scripts/docker-health.js"]
+
+ARG VCS_REF=unknown
+LABEL org.opencontainers.image.revision=$VCS_REF
 
 CMD ["/app/entrypoint.sh"]
