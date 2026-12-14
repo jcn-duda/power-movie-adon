@@ -1,0 +1,702 @@
+[
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt15398776",
+    "title": "Oppenheimer",
+    "year": 2023
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt1517268",
+    "title": "Barbie",
+    "year": 2023
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt14230458",
+    "title": "Poor Things",
+    "year": 2023
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt5537002",
+    "title": "Killers of the Flower Moon",
+    "year": 2023
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt17009710",
+    "title": "Anatomy of a Fall",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt14849194",
+    "title": "The Holdovers",
+    "year": 2023
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt13238346",
+    "title": "Past Lives",
+    "year": 2023
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt9362722",
+    "title": "Spider-Man: Across the Spider-Verse",
+    "year": 2023
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt6587046",
+    "title": "The Boy and the Heron",
+    "year": 2023
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt15239678",
+    "title": "Dune: Part Two",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt16426418",
+    "title": "Challengers",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt12037194",
+    "title": "Furiosa: A Mad Max Saga",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt22022452",
+    "title": "Inside Out 2",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt20215234",
+    "title": "Conclave",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt1262426",
+    "title": "Wicked",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt28607951",
+    "title": "Anora",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt17526714",
+    "title": "The Substance",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt6263850",
+    "title": "Deadpool & Wolverine",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt23289160",
+    "title": "Godzilla Minus One",
+    "year": 2023
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt17279496",
+    "title": "Civil War",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt21823606",
+    "title": "A Real Pain",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt14539740",
+    "title": "Godzilla X Kong: The New Empire",
+    "year": 2024
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt31193180",
+    "title": "Sinners",
+    "year": 2025
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt5950044",
+    "title": "Superman",
+    "year": 2025
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt16311594",
+    "title": "F1: The Movie",
+    "year": 2025
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt3566834",
+    "title": "A Minecraft Movie",
+    "year": 2025
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt11655566",
+    "title": "Lilo & Stitch",
+    "year": 2025
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt26581740",
+    "title": "Weapons",
+    "year": 2025
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt10676052",
+    "title": "The Fantastic Four: First Steps",
+    "year": 2025
+  },
+  {
+    "group": "recent",
+    "type": "movie",
+    "id": "tt14107334",
+    "title": "The Running Man",
+    "year": 2025
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0111161",
+    "title": "The Shawshank Redemption",
+    "year": 1994
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0068646",
+    "title": "The Godfather",
+    "year": 1972
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0071562",
+    "title": "The Godfather Part II",
+    "year": 1974
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0109830",
+    "title": "Forrest Gump",
+    "year": 1994
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0133093",
+    "title": "The Matrix",
+    "year": 1999
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0120338",
+    "title": "Titanic",
+    "year": 1997
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0120737",
+    "title": "The Lord of the Rings: The Fellowship of the Ring",
+    "year": 2001
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0167260",
+    "title": "The Lord of the Rings: The Return of the King",
+    "year": 2003
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0137523",
+    "title": "Fight Club",
+    "year": 1999
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0108052",
+    "title": "Schindler's List",
+    "year": 1994
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0080684",
+    "title": "Star Wars: Episode V - The Empire Strikes Back",
+    "year": 1980
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0099685",
+    "title": "GoodFellas",
+    "year": 1990
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0110912",
+    "title": "Pulp Fiction",
+    "year": 1994
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0102926",
+    "title": "The Silence of the Lambs",
+    "year": 1991
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0118799",
+    "title": "Life Is Beautiful",
+    "year": 1997
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0245429",
+    "title": "Spirited Away",
+    "year": 2003
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0209144",
+    "title": "Memento",
+    "year": 2001
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0169547",
+    "title": "American Beauty",
+    "year": 1999
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0120815",
+    "title": "Saving Private Ryan",
+    "year": 1998
+  },
+  {
+    "group": "classic",
+    "type": "movie",
+    "id": "tt0266543",
+    "title": "Finding Nemo",
+    "year": 2003
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt3032476:1:1",
+    "title": "Better Call Saul",
+    "year": 2015
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0944947:1:1",
+    "title": "Game of Thrones",
+    "year": 2011
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt1475582:1:1",
+    "title": "Sherlock",
+    "year": 2010
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0108778:1:1",
+    "title": "Friends",
+    "year": 1994
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt2707408:1:1",
+    "title": "Narcos",
+    "year": 2015
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0306414:1:1",
+    "title": "The Wire",
+    "year": 2002
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0773262:1:1",
+    "title": "Dexter",
+    "year": 2006
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt4574334:1:1",
+    "title": "Stranger Things",
+    "year": 2016
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt2861424:1:1",
+    "title": "Rick and Morty",
+    "year": 2013
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0475784:1:1",
+    "title": "Westworld",
+    "year": 2016
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0460649:1:1",
+    "title": "How I Met Your Mother",
+    "year": 2005
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0386676:1:1",
+    "title": "The Office",
+    "year": 2005
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt2442560:1:1",
+    "title": "Peaky Blinders",
+    "year": 2013
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt1474684:1:1",
+    "title": "Luther",
+    "year": 2010
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt2085059:1:1",
+    "title": "Black Mirror",
+    "year": 2011
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt1856010:1:1",
+    "title": "House of Cards",
+    "year": 2013
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0436992:1:1",
+    "title": "Doctor Who",
+    "year": 2005
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt1520211:1:1",
+    "title": "The Walking Dead",
+    "year": 2010
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0411008:1:1",
+    "title": "Lost",
+    "year": 2004
+  },
+  {
+    "group": "series",
+    "type": "series",
+    "id": "tt0412142:1:1",
+    "title": "House",
+    "year": 2004
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt2560140:1:1",
+    "title": "Attack on Titan",
+    "year": 2013
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt0168366:1:1",
+    "title": "Pokémon",
+    "year": 1997
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt2098220:1:1",
+    "title": "Hunter X Hunter",
+    "year": 2011
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt0988824:1:1",
+    "title": "Naruto: Shippuden",
+    "year": 2007
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt0409591:1:1",
+    "title": "Naruto",
+    "year": 2002
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt0214341:1:1",
+    "title": "Dragon Ball Z",
+    "year": 1996
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt0280249:1:1",
+    "title": "Dragon Ball",
+    "year": 1995
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt0877057:1:1",
+    "title": "Death Note",
+    "year": 2006
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt0213338:1:1",
+    "title": "Cowboy Bebop",
+    "year": 1998
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt9335498:1:1",
+    "title": "Demon Slayer: Kimetsu no Yaiba",
+    "year": 2019
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt12343534:1:1",
+    "title": "Jujutsu Kaisen",
+    "year": 2020
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt1355642:1:1",
+    "title": "Fullmetal Alchemist: Brotherhood",
+    "year": 2009
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt4508902:1:1",
+    "title": "One Punch Man",
+    "year": 2015
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt1910272:1:1",
+    "title": "Steins; Gate",
+    "year": 2011
+  },
+  {
+    "group": "anime",
+    "type": "series",
+    "id": "tt5626028:1:1",
+    "title": "My Hero Academia",
+    "year": 2016
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0317248",
+    "title": "City of God",
+    "year": 2004
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0140888",
+    "title": "Central Station",
+    "year": 1998
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0861739",
+    "title": "Elite Squad",
+    "year": 2007
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0082912",
+    "title": "Pixote",
+    "year": 1981
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0053146",
+    "title": "Black Orpheus",
+    "year": 1959
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0293007",
+    "title": "Carandiru",
+    "year": 2003
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0077452",
+    "title": "Dona Flor and Her Two Husbands",
+    "year": 1976
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0119815",
+    "title": "Four Days in September",
+    "year": 1998
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt3742378",
+    "title": "The Second Mother",
+    "year": 2015
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0089424",
+    "title": "Kiss of the Spider Woman",
+    "year": 1985
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0291003",
+    "title": "Behind the Sun",
+    "year": 2002
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt1702014",
+    "title": "The Way He Looks",
+    "year": 2014
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt1555149",
+    "title": "Elite Squad 2: The Enemy Within",
+    "year": 2010
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0439547",
+    "title": "Two Sons of Francisco",
+    "year": 2005
+  },
+  {
+    "group": "br",
+    "type": "movie",
+    "id": "tt0056322",
+    "title": "The Given Word",
+    "year": 1962
+  }
+]
