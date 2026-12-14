@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { groups, validate } from './stream-audit.mjs';
+import { groups, validate, emptyIds } from './stream-audit.mjs';
 
 const { rows, started, finished, inventory } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 validate(rows);
@@ -17,13 +17,21 @@ function summary(list) {
 
 const sources = new Map();
 for (const row of ok) {
+  const perTitle = new Map();
   for (const [name, data] of Object.entries(row.sources)) {
-    const entry = sources.get(name) ?? { name, titles: 0, streams: 0, dub: 0, exclusive: 0 };
+    const key = name.toLowerCase().replace(/[ ._-]/g, '');
+    const merged = perTitle.get(key) ?? { name, count: 0, dub: 0 };
+    merged.count += data.count;
+    merged.dub += data.dub;
+    perTitle.set(key, merged);
+  }
+  for (const [key, data] of perTitle) {
+    const entry = sources.get(key) ?? { name: data.name, titles: 0, streams: 0, dub: 0, exclusive: 0 };
     entry.titles++;
     entry.streams += data.count;
     entry.dub += data.dub;
     if (data.count === row.count) entry.exclusive++;
-    sources.set(name, entry);
+    sources.set(key, entry);
   }
 }
 const sum = key => ok.reduce((total, r) => total + r[key], 0);
@@ -37,6 +45,17 @@ const result = {
   empty: ok.filter(r => !r.count).map(r => r.title),
   review: ok.filter(r => r.review).map(r => r.title),
 };
+const retryPath = process.argv[4];
+const retries = new Map();
+if (retryPath) {
+  const retry = JSON.parse(readFileSync(retryPath, 'utf8'));
+  const expected = emptyIds({ rows });
+  for (const row of retry.rows) retries.set(row.id, row);
+  if (retry.started < finished || retry.rows.length !== expected.length || !expected.every(id => retries.has(id)))
+    throw new Error('Reconsulta incompatível com a primeira rodada');
+  result.retry = { total: expected.length, recovered: retry.rows.filter(r => r.count > 0).length,
+    empty: retry.rows.filter(r => r.count === 0).length, errors: retry.rows.filter(r => r.error).length };
+}
 console.log(JSON.stringify(result, null, 2));
 
 if (process.argv[3] === '--markdown') {
@@ -66,6 +85,13 @@ if (process.argv[3] === '--markdown') {
   for (const r of rows.sort((a,b) => a.title.localeCompare(b.title, 'pt-BR'))) {
     tableRow([r.title, r.year, r.error ?? r.ms, r.count, r.dub, r.national, r.claimOnly, r.hd, r.uhd,
       r.ready, r.duplicates, r.review]);
+  }
+  if (result.retry) {
+    lines.push('', '## Segunda consulta das obras sem resultados', '',
+      result.retry.recovered + ' de ' + result.retry.total + ' retornaram resultados na segunda consulta. ' +
+      'As contagens acima continuam restritas à primeira resposta.', '',
+      '| Obra | Resultados na segunda consulta | ms |', '|---|---:|---:|');
+    for (const row of retries.values()) tableRow([row.title, row.error ?? row.count, row.ms]);
   }
   writeFileSync(process.argv[2] + '.md', lines.join('\n') + '\n');
 }

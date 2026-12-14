@@ -98,19 +98,26 @@ export async function measure(item, ready) {
   }
 }
 
-export async function audit(titles) {
+export function emptyIds(previous) {
+  validate(previous.rows);
+  return previous.rows.filter(row => !row.error && row.count === 0).map(row => row.id);
+}
+
+export async function audit(titles, retry = null) {
   validate(titles);
   const started = new Date().toISOString();
   const ready = await inventory();
   const rows = [];
   // Intercalar os grupos para não concentrar lentidão de uma fonte em uma categoria.
   const buckets = Object.keys(groups).map(g => titles.filter(t => t.group === g));
-  const queue = Array.from({ length: 30 }, (_, i) => buckets.map(b => b[i])).flat().filter(Boolean);
+  const queue = Array.from({ length: 30 }, (_, i) => buckets.map(b => b[i])).flat()
+    .filter(item => item && (!retry || retry.includes(item.id)));
+  const total = queue.length;
   async function worker() {
     while (queue.length) {
       const row = await measure(queue.shift(), ready);
       rows.push(row);
-      if (rows.length % 10 === 0) console.error(rows.length + '/100');
+      if (rows.length % 10 === 0 || rows.length === total) console.error(rows.length + '/' + total);
       await sleep(500);
     }
   }

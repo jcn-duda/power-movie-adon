@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyze, validate, measure } from './stream-audit.mjs';
+import { analyze, validate, measure, emptyIds } from './stream-audit.mjs';
 
 const item = { type: 'movie', year: 1999 };
 const sample = JSON.parse(readFileSync(new URL('titles-100.json', import.meta.url)));
@@ -75,4 +75,24 @@ test('resumo preserva denominadores, fontes exclusivas, percentis e erros no Mar
   assert.equal(result.empty.length, 1);
   assert.equal(result.errors.length, 1);
   assert.match(readFileSync(file + '.md', 'utf8'), /timeout/);
+  assert.deepEqual(emptyIds({ rows }), [sample[1].id]);
+  const retry = join(dir, 'retry.json');
+  writeFileSync(retry, JSON.stringify({ started: 2, rows: [{ ...rows[1], count: 1 }] }));
+  const repeated = JSON.parse(execFileSync(process.execPath, [script, file, '--markdown', retry]));
+  assert.equal(repeated.total.withStreams, 98);
+  assert.deepEqual(repeated.retry, { total: 1, recovered: 1, empty: 0, errors: 0 });
+  assert.match(readFileSync(file + '.md', 'utf8'), /1 de 1 retornaram/);
+});
+
+test('fontes com grafias equivalentes contam uma obra e preservam os dois resultados', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'adom-sources-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'data.json');
+  const rows = sample.map(data => ({ ...data, ms: 12, ...analyze(data, [], null) }));
+  rows[0].count = 2;
+  rows[0].sources = { 'Fonte X': { count: 1, dub: 0 }, 'fonte-x': { count: 1, dub: 0 } };
+  writeFileSync(file, JSON.stringify({ inventory: false, rows }));
+  const script = fileURLToPath(new URL('audit-summary.mjs', import.meta.url));
+  const result = JSON.parse(execFileSync(process.execPath, [script, file]));
+  assert.deepEqual(result.sources, [{ name: 'Fonte X', titles: 1, streams: 2, dub: 0, exclusive: 1 }]);
 });

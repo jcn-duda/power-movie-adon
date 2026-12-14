@@ -49,3 +49,16 @@ podem diferir da estreia no país de origem. A amostra fixa permite repetir a co
   indica obras nas quais só essa fonte apareceu. A contagem de duplicatas usa o
   mesmo hash na obra. `review` indica divergência de ano ou episódio para conferência,
   sem concluir que o arquivo está errado. Avisos não contam como streams.
+
+### Reconsultar apenas as obras sem resultado
+
+```powershell
+node scripts/bench/run-stream-audit.mjs --retry-empty $report.FullName
+$retry = Get-ChildItem .tmp-stream-retry-*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+node scripts/bench/audit-summary.mjs $report.FullName --markdown $retry.FullName
+```
+
+Se a primeira rodada não tiver obras vazias, dispense as duas últimas linhas.
+A reconsulta mantém a configuração e não inclui erros de transporte. Pode aproveitar
+o cache e o trabalho de fundo. O resultado sozinho não distingue os dois efeitos.
+O resumo agrupa fontes que só diferem por caixa, espaços, pontos, hífens ou sublinhados.
