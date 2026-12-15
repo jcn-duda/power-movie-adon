@@ -127,7 +127,8 @@ impl NativePlayEffects {
             return;
         }
         match plan.mark {
-            Some(Mark::Bad) => self.mark_bad(job, now),
+            Some(Mark::Bad) => self.mark_bad(job, self.cfg.bad_ttl, now),
+            Some(Mark::BadDisc) => self.mark_bad(job, self.cfg.bad_disc_ttl, now),
             Some(Mark::Lie) => {
                 self.mark_lie(job, now);
                 // A promessa de dublado caiu: a proteção durável da conta sai.
@@ -139,8 +140,8 @@ impl NativePlayEffects {
         }
     }
 
-    fn mark_bad(&self, job: &PlayJob, now: i64) {
-        if !self.cfg.magnet_db || self.cfg.bad_ttl <= 0 {
+    fn mark_bad(&self, job: &PlayJob, ttl: i64, now: i64) {
+        if !self.cfg.magnet_db || ttl <= 0 {
             return;
         }
         let Some(mag) = &self.mag else {
@@ -154,8 +155,7 @@ impl NativePlayEffects {
         let had_alive = mag
             .peek_mark_scoped("alive", &job.service, &scope, &job.hash, now)
             .unwrap_or(false);
-        let born = match mag.mark_bad(&job.service, &job.api_key, &job.hash, self.cfg.bad_ttl, now)
-        {
+        let born = match mag.mark_bad(&job.service, &job.api_key, &job.hash, ttl, now) {
             Ok(born) => born,
             Err(err) => {
                 grava::<()>("magnet ruim", Err(err));
@@ -169,10 +169,10 @@ impl NativePlayEffects {
                 alive_delta(-i64::from(had_alive), i64::from(born)),
                 MagMetaSums {
                     alive: i64::from(had_alive) * -(self.cfg.alive_ttl.max(0)),
-                    bad: i64::from(born) * self.cfg.bad_ttl,
+                    bad: i64::from(born) * ttl,
                     lie: 0,
                 },
-                self.cfg.bad_ttl,
+                ttl,
                 now,
             );
         }

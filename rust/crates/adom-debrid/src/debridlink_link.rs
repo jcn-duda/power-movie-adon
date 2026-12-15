@@ -55,7 +55,7 @@ pub(super) fn link_for_entry(entry: &Value, hint: &PlayHint) -> Result<PlayLink,
             context,
         } => match disc_parts(&remote, &files, code) {
             Some(parts) => Ok(PlayLink::Disc(parts)),
-            None => Err(pick_error(code, evidence, context)),
+            None => Err(pick_error(code, evidence, context).with_files(&files)),
         },
     }
 }

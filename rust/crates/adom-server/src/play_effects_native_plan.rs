@@ -10,6 +10,8 @@ use serde_json::Value;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Mark {
     Bad,
+    /// `bad` de torrent que é só imagem de disco: TTL `MAGNET_BAD_DISC_TTL`.
+    BadDisc,
     Lie,
 }
 
@@ -47,6 +49,9 @@ impl EffectPlan {
             None
         } else {
             match value.get("mark").and_then(Value::as_str) {
+                Some("bad") if value.get("disc").and_then(Value::as_bool) == Some(true) => {
+                    Some(Mark::BadDisc)
+                }
                 Some("bad") => Some(Mark::Bad),
                 Some("lie") => Some(Mark::Lie),
                 _ => None,

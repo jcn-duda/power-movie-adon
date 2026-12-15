@@ -14,6 +14,7 @@ fn cfg() -> EffectConfig {
         magnet_db: true,
         alive_ttl: 7 * 24 * 3600,
         bad_ttl: 24 * 3600,
+        bad_disc_ttl: 30 * 24 * 3600,
         lie_enabled: true,
         lie_ttl: 7 * 24 * 3600,
         avail_neg_ttl: 120,

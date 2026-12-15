@@ -72,7 +72,7 @@ impl TorBox {
                 if let Some(parts) = disc.await? {
                     return Ok(TorboxLink::Disc(parts));
                 }
-                return Err(torbox_check::pick_error(code, evidence, context));
+                return Err(torbox_check::pick_error(code, evidence, context).with_files(&files));
             }
             PickOutcome::File { path, size } => (path, size),
         };

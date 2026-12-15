@@ -13,6 +13,7 @@ fn fresh() -> (tempfile::TempDir, NativePlayEffects) {
         magnet_db: true,
         alive_ttl: 7 * 24 * 3600,
         bad_ttl: 24 * 3600,
+        bad_disc_ttl: 30 * 24 * 3600,
         lie_enabled: true,
         lie_ttl: 7 * 24 * 3600,
         avail_neg_ttl: 120,
@@ -64,4 +65,29 @@ fn play_comum_nao_ressuscita_bad() {
     fx.apply_error(job(false), no_video(), None);
     fx.apply_ok(job(false), true, false, None);
     assert_eq!(state(&fx), Some(MagnetState::Bad));
+}
+
+fn state_at(fx: &NativePlayEffects, at: i64) -> Option<MagnetState> {
+    fx.mag
+        .as_ref()
+        .expect("mag aberto")
+        .state("torbox", "chave-de-teste", HASH, at)
+        .expect("leitura")
+}
+
+/// Torrent só com `.ISO`: o `bad` dura `MAGNET_BAD_DISC_TTL`, não as 24 h do
+/// `no_video` comum (o conteúdo do torrent nunca muda).
+#[test]
+fn so_imagem_de_disco_grava_bad_longo() {
+    const DIA: i64 = 24 * 3600 * 1000;
+    let (_dir, fx) = fresh();
+    let mut disc = no_video();
+    disc["disc"] = json!(true);
+    fx.apply_error(job(false), disc, None);
+    assert_eq!(state_at(&fx, now_ms() + 2 * DIA), Some(MagnetState::Bad));
+    assert_eq!(state_at(&fx, now_ms() + 31 * DIA), None);
+
+    let (_dir2, comum) = fresh();
+    comum.apply_error(job(false), no_video(), None);
+    assert_eq!(state_at(&comum, now_ms() + 2 * DIA), None);
 }

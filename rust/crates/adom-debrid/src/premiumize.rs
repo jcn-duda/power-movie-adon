@@ -188,7 +188,7 @@ impl Premiumize {
                 code,
                 evidence,
                 context,
-            } => Err(pick_error(code, evidence, context)),
+            } => Err(pick_error(code, evidence, context).with_files(&view)),
             picked => {
                 crate::play_audit::assert_dubbed(&view, hint)?;
                 match picked {

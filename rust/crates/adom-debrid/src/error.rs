@@ -10,6 +10,9 @@ use adom_core::{EpisodeContext, EpisodeEvidence, PickCode};
 use regex::Regex;
 
 const NO_VIDEO: &str = "o torrent não contém nenhum arquivo de vídeo";
+/// `NoVideo` de torrent que é só imagem de disco: o efeito do play grava o
+/// `bad` com TTL próprio (`MAGNET_BAD_DISC_TTL`).
+const DISC_IMAGE: &str = "o torrent só traz imagem de disco (ISO), sem arquivo de vídeo";
 const EPISODE: &str = "não foi possível identificar o episódio dentro do pack";
 const WORK: &str = "não foi possível identificar a obra dentro do pack";
 const DUB: &str = "o torrent anunciado como dublado contém release em inglês";
@@ -86,6 +89,21 @@ impl DebridError {
                 context: context.map(Box::new),
             },
         }
+    }
+
+    /// Com a lista real de arquivos: `NoVideo` de torrent que é só imagem de
+    /// disco vira o `NoVideo` de disco. Os outros erros passam intactos.
+    pub fn with_files(self, files: &[adom_core::DebridFile]) -> Self {
+        match self {
+            Self::NoVideo(_) if adom_core::only_disc_images(files) => {
+                Self::NoVideo(DISC_IMAGE.into())
+            }
+            other => other,
+        }
+    }
+
+    pub fn is_disc_image(&self) -> bool {
+        matches!(self, Self::NoVideo(m) if m == DISC_IMAGE)
     }
 
     pub fn pick_parts(&self) -> (Option<&EpisodeEvidence>, Option<&EpisodeContext>) {

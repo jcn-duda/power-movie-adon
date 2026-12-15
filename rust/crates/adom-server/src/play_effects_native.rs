@@ -64,6 +64,8 @@ pub struct EffectConfig {
     pub magnet_db: bool,
     pub alive_ttl: i64,
     pub bad_ttl: i64,
+    /// `bad` de torrent que é só imagem de disco (o conteúdo nunca muda).
+    pub bad_disc_ttl: i64,
     pub lie_enabled: bool,
     pub lie_ttl: i64,
     pub avail_neg_ttl: i64,
@@ -79,6 +81,7 @@ impl EffectConfig {
             magnet_db: env_on("MAGNET_DB", true),
             alive_ttl: env_num("MAGNET_ALIVE_TTL", 7 * 24 * 3600),
             bad_ttl: env_num("MAGNET_BAD_TTL", 24 * 3600),
+            bad_disc_ttl: env_num("MAGNET_BAD_DISC_TTL", 30 * 24 * 3600),
             lie_enabled: env_on("MAGNET_LIE", true),
             lie_ttl: env_num("MAGNET_LIE_TTL", DEFAULT_LIE_TTL),
             avail_neg_ttl: env_num("DEBRID_AVAIL_NEG_TTL", 120),

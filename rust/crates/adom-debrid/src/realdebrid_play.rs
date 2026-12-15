@@ -127,7 +127,7 @@ async fn select_waiting(
             context,
         } => match disc::select_param(&files, code) {
             Some(ids) => ids,
-            None => return Err(pick_error(code, evidence, context)),
+            None => return Err(pick_error(code, evidence, context).with_files(&view)),
         },
     };
     let body = format!("files={}", form_encode(&files_param)).into_bytes();

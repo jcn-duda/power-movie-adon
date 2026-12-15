@@ -72,6 +72,18 @@ pub fn looks_disc_release(title: &str) -> bool {
     strong.is_match(title) || !rip.is_match(title)
 }
 
+/// Torrent cujo conteúdo é imagem de disco (`.ISO`/`.IMG`/`.MDF`/`.NRG`) e
+/// nenhum vídeo: o player não abre e o torrent é imutável, então o `bad` do
+/// play pode durar muito mais que o de uma lista suspeita (medido em
+/// 2026-12-15: "Return of the Jedi BD25" no Premiumize, um `.ISO` de 23,85 GB
+/// voltava à lista a cada 24 h).
+pub fn only_disc_images(files: &[DebridFile]) -> bool {
+    static IMAGE: OnceLock<Regex> = OnceLock::new();
+    let image = IMAGE.get_or_init(|| Regex::new(r"(?i)\.(?:iso|img|mdf|nrg)$").expect("imagem"));
+    !files.iter().any(|file| super::is_video(&file.path))
+        && files.iter().any(|file| image.is_match(&file.path))
+}
+
 /// Abaixo disso o "maior título" é extra ou menu animado, não o filme: um DVD
 /// de longa tem 1 GB ou mais no título principal.
 pub const MIN_TITLE_BYTES: f64 = 300.0 * 1024.0 * 1024.0;

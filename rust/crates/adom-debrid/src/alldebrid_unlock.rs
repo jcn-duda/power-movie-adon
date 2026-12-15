@@ -38,7 +38,9 @@ impl AllDebrid {
                     parts: Some(parts),
                     ..PlayResult::default()
                 }),
-                None => Err(pick_error(code, evidence, context).into()),
+                None => Err(pick_error(code, evidence, context)
+                    .with_files(&as_debrid(&leaves))
+                    .into()),
             },
             PickOutcome::File { path, size } => {
                 // A prova é o caminho do arquivo. Mentira sai antes do
