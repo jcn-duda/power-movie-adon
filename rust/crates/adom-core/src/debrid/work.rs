@@ -139,6 +139,7 @@ fn pick_work_refs<'a>(
     year: Option<i64>,
 ) -> Option<&'a DebridFile> {
     let mut scored = Vec::new();
+    let mut coverages = Vec::with_capacity(files.len());
     for file in files {
         let cov = if names.is_empty() {
             f64::NEG_INFINITY
@@ -148,32 +149,20 @@ fn pick_work_refs<'a>(
                 .map(|name| work_coverage(&file.path, name))
                 .fold(f64::NEG_INFINITY, f64::max)
         };
+        coverages.push(cov);
         if cov >= COVERAGE_MIN {
             scored.push(*file);
         }
     }
+    let clean = clean_year(year);
     if scored.is_empty() {
-        return None;
+        return unique_year_fallback(files, &coverages, clean);
     }
     if scored.len() == 1 {
         return Some(scored[0]);
     }
-    let clean = clean_year(year);
     if clean != 0 {
-        // Regex de ano memoizada: o padrão só depende de `clean`, e compilar
-        // `Regex` por chamada dominava o custo do `pick_work_file`.
-        static YEAR_RE: OnceLock<Mutex<HashMap<i64, Regex>>> = OnceLock::new();
-        let mut cache = YEAR_RE
-            .get_or_init(|| Mutex::new(HashMap::new()))
-            .lock()
-            .expect("cache de ano");
-        let re = cache
-            .entry(clean)
-            .or_insert_with(|| {
-                Regex::new(&format!(r"(?<![0-9]){clean}(?![0-9])")).expect("ano do arquivo")
-            })
-            .clone();
-        drop(cache);
+        let re = year_re(clean);
         let with_year: Vec<&DebridFile> = scored
             .iter()
             .copied()
@@ -190,6 +179,53 @@ fn pick_work_refs<'a>(
         }
     }
     None
+}
+
+/// Regex de ano memoizada: o padrão só depende de `clean`, e compilar `Regex`
+/// por chamada dominava o custo do `pick_work_file`.
+fn year_re(clean: i64) -> Regex {
+    static YEAR_RE: OnceLock<Mutex<HashMap<i64, Regex>>> = OnceLock::new();
+    let mut cache = YEAR_RE
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .expect("cache de ano");
+    cache
+        .entry(clean)
+        .or_insert_with(|| {
+            Regex::new(&format!(r"(?<![0-9]){clean}(?![0-9])")).expect("ano do arquivo")
+        })
+        .clone()
+}
+
+/// Nenhum nome chegou à cobertura mínima. Pack BR traduz o título do seu jeito
+/// ("O Retorno do Jedi" no arquivo, "O Retorno de Jedi" no TMDB) e a franquia
+/// ("star wars") está em todos: aí o ano decide, mas só se UM vídeo declara o
+/// ano da obra e esse vídeo também casa mais palavras do nome que qualquer
+/// outro — ano sozinho escolheria outro filme do mesmo ano.
+fn unique_year_fallback<'a>(
+    files: &[&'a DebridFile],
+    coverages: &[f64],
+    clean: i64,
+) -> Option<&'a DebridFile> {
+    if clean == 0 {
+        return None;
+    }
+    let re = year_re(clean);
+    let with_year: Vec<usize> = (0..files.len())
+        .filter(|&i| {
+            re.is_match(&base_name(&files[i].path))
+                .expect("regex de ano executa")
+        })
+        .collect();
+    let [only] = with_year.as_slice() else {
+        return None;
+    };
+    let best = coverages[*only];
+    let beats_all = coverages
+        .iter()
+        .enumerate()
+        .all(|(i, cov)| i == *only || *cov < best);
+    (best > 0.0 && beats_all).then(|| files[*only])
 }
 
 pub(super) fn pick_by_work(videos: &[&DebridFile], work: &WorkHint) -> PickOutcome {
