@@ -218,6 +218,24 @@ pub(crate) fn parse_title_season_episode_prepared(t: &str, raw_c: &str) -> Parse
         }
     }
 
+    // (4b) Sites de Espanha: "[Cap.101]" = T1E01, "[Cap.1012]" = T10E12 e a
+    // faixa "[Cap. 101_113]". Sem isto "Tulsa King - Temporada 1 [Cap.101]"
+    // virava pack da T1 e aparecia em todo episódio (medido em 2026-12-15).
+    // Exige o ponto: "Capítulo 120" de novela é outra notação (passo 5).
+    for c in all(
+        re!(r"(?<![A-Z0-9])CAP\.[__SP__]*([0-9]{3,4})(?:[__SP__]*[_-][__SP__]*([0-9]{3,4}))?(?![0-9])"),
+        raw_c,
+    ) {
+        let lo = num(c.g(1));
+        let hi = c.opt(2).map_or(lo, num);
+        let (season, first_ep, last_ep) = (lo / 100, lo % 100, hi % 100);
+        if season == 0 || first_ep == 0 || hi / 100 != season || last_ep < first_ep {
+            continue;
+        }
+        push_unique(&mut seasons, season);
+        add_range(&mut episodes, first_ep, last_ep);
+    }
+
     // (5) Faixa de capítulos de novela, sem temporada: "[Capítulo 086 ao 123]".
     for c in all(
         re!(
