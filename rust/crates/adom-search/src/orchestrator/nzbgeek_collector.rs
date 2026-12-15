@@ -57,13 +57,22 @@ fn live_state(failed: bool, empty: bool) -> LiveBatchState {
     state
 }
 
+/// Grupo em que a NZBGeek consulta: o BR prioritário (ou o único, `All`).
+/// No índice coberto a primeira resposta só espera o grupo prioritário — no
+/// global o Usenet só chegava na 2ª busca (medido em 2026-12-15: 0,2–1,1 s por
+/// consulta, cabe no prazo). Fora do global para consultar UMA vez por busca:
+/// cada `t=movie` gasta a cota diária do operador.
+fn runs_in_scope(scope: TaskScope) -> bool {
+    !matches!(scope, TaskScope::Nonpriority)
+}
+
 impl Collector for NzbgeekCollector {
     fn collect<'a>(
         &'a self,
         job: CollectJob,
     ) -> Pin<Box<dyn Future<Output = Result<CollectBatch, String>> + Send + 'a>> {
         Box::pin(async move {
-            if job.late_sweep || job.scope == TaskScope::Priority {
+            if job.late_sweep || !runs_in_scope(job.scope) {
                 return Ok(CollectBatch {
                     items: Vec::new(),
                     partial: false,
@@ -155,6 +164,13 @@ pub fn raw_from_nzbgeek(item: NzbgeekRawItem) -> RawItem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn consulta_no_grupo_prioritario_e_uma_vez_so() {
+        assert!(runs_in_scope(TaskScope::Priority));
+        assert!(runs_in_scope(TaskScope::All));
+        assert!(!runs_in_scope(TaskScope::Nonpriority));
+    }
 
     #[test]
     fn raw_from_nzbgeek_marca_nzb_id_e_is_br() {
