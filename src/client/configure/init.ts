@@ -82,7 +82,6 @@ export function apply(incoming: any): void {
     el.nzbgeekRow.hidden = !offerTorrentio || !nzbAvail;
     if (el.nzbgeekRow.hidden) state.nzbgeekOn = false;
     setOn(el.nzbgeekToggle, state.nzbgeekOn);
-    updateNzbgeekAvailability();
   }
   setChips(el.qualities, incoming.qualities || []);
   setOn(el.brFirst, incoming.brFirst == null ? true : incoming.brFirst);
@@ -135,6 +134,9 @@ export function apply(incoming: any): void {
   setOn(el.debridCachedOnly, incoming.debridCachedOnly);
   setOn(el.showUncachedBr, incoming.showUncachedBr);
   setOn(el.autoFetchBr, incoming.autoFetchBr);
+  // Só depois do `debridService` receber o serviço salvo: calculado antes, o
+  // toggle do Usenet nascia travado num link com Premiumize/TorBox.
+  if (el.nzbgeekRow && !el.nzbgeekRow.hidden) updateNzbgeekAvailability();
   render();
 }
 

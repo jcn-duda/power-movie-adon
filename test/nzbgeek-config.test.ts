@@ -64,3 +64,17 @@ test('configure.html expoe nzbgeekToggle e providerChoice exige TorBox ou Premiu
   state.el = { debridService: { value: 'premiumize' } };
   assert.equal(providerChoice(), 'jackett,nzbgeek');
 });
+
+test('configure apply: disponibilidade do Usenet é calculada DEPOIS do debrid salvo', () => {
+  // Calculada antes, o link com Premiumize/TorBox abria com o toggle travado e
+  // "Disponível apenas com TorBox ou Premiumize".
+  const src = readFileSync(path.join(ROOT, 'src', 'client', 'configure', 'init.ts'), 'utf8');
+  const body = src.slice(src.indexOf('export function apply('));
+  const end = body.search(/\r?\n\}\r?\n/);
+  assert.ok(end > 0, 'fim de apply()');
+  const apply = body.slice(0, end);
+  const setDs = apply.indexOf('el.debridService.value = incoming.debridService');
+  const check = apply.lastIndexOf('updateNzbgeekAvailability()');
+  assert.ok(setDs > 0, 'apply atribui o debrid salvo');
+  assert.ok(check > setDs, 'updateNzbgeekAvailability roda depois da atribuição');
+});
