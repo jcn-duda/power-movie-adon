@@ -109,6 +109,7 @@ pub async fn handle(path: &str, query: Option<&str>, resolve_secret: &str) -> Re
         .await;
     }
 
+    log_outcome(&guid, &config.service, cached_dl_id.is_some(), &outcome);
     match outcome {
         Ok(NzbPlayOutcome::Ready { url, download_id }) => {
             set_dl_memo(&dl_key, &download_id);
@@ -265,6 +266,36 @@ fn remember_local(key: &str, val: &str, now: i64) {
     }
 }
 
+/// Uma linha por play: sem ela não dava para saber se o clique criou o
+/// download. Só o prefixo do guid e o tipo — nunca chave, URL ou mensagem do
+/// upstream (que pode carregar a chave).
+fn log_outcome(
+    guid: &str,
+    service: &str,
+    remembered: bool,
+    outcome: &Result<NzbPlayOutcome, DebridError>,
+) {
+    eprintln!(
+        "[nzb] play {} {service} {}{}",
+        &guid[..guid.len().min(8)],
+        outcome_label(outcome),
+        if remembered { " (download lembrado)" } else { "" }
+    );
+}
+
+fn outcome_label(outcome: &Result<NzbPlayOutcome, DebridError>) -> &'static str {
+    match outcome {
+        Ok(NzbPlayOutcome::Ready { .. }) => "pronto",
+        Ok(NzbPlayOutcome::Pending { .. }) => "baixando",
+        Ok(NzbPlayOutcome::NeedNzb) => "sem-download",
+        Err(DebridError::Quota(_)) => "erro=quota",
+        Err(DebridError::Auth(_)) => "erro=auth",
+        Err(DebridError::RateLimit { .. }) => "erro=rate-limit",
+        Err(DebridError::NoVideo(_) | DebridError::EpisodePick { .. }) => "erro=sem-video",
+        Err(_) => "erro",
+    }
+}
+
 fn debrid_error_response(err: DebridError) -> Response<Body> {
     let status = match &err {
         DebridError::Quota(_) => StatusCode::PAYMENT_REQUIRED,
@@ -295,6 +326,13 @@ fn now_ms() -> i64 {
 mod tests {
     use super::*;
     use adom_search::ResolveSigner;
+
+        #[test]
+    fn rotulo_do_play_sem_dado_sensivel() {
+        assert_eq!(outcome_label(&Ok(NzbPlayOutcome::Pending { download_id: None })), "baixando");
+        assert_eq!(outcome_label(&Ok(NzbPlayOutcome::NeedNzb)), "sem-download");
+        assert_eq!(outcome_label(&Err(DebridError::Quota("x".into()))), "erro=quota");
+    }
 
     #[tokio::test]
     async fn recusa_guid_invalido_e_assinatura_errada() {
