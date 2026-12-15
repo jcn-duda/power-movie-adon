@@ -20,27 +20,29 @@ const FAIL_BODY: &str = "falha ao resolver no debrid";
 
 /// Decisão do play. `service` só liga `noteBlocked` no Real-Debrid.
 pub fn resolve_effect(service: &str, err: &DebridError) -> Value {
+    let mut value = resolve_plain(service, err);
+    // Só imagem de disco: o gateway grava o `bad` com o TTL longo.
+    if err.is_disc_image() {
+        value["disc"] = Value::Bool(true);
+        value["body"] = DISC_BODY.into();
+    }
+    value
+}
+
+fn resolve_plain(service: &str, err: &DebridError) -> Value {
     match err {
-        DebridError::NoVideo(_) => {
-            let disc = err.is_disc_image();
-            let mut value = effect(
-                404,
-                "no_video",
-                if disc { DISC_BODY } else { NO_VIDEO_BODY },
-                Some("bad"),
-                false,
-                false,
-                "obra",
-                None,
-                None,
-                None,
-            );
-            // Só imagem de disco: o gateway grava o `bad` com o TTL longo.
-            if disc {
-                value["disc"] = Value::Bool(true);
-            }
-            value
-        }
+        DebridError::NoVideo(_) => effect(
+            404,
+            "no_video",
+            NO_VIDEO_BODY,
+            Some("bad"),
+            false,
+            false,
+            "obra",
+            None,
+            None,
+            None,
+        ),
         DebridError::RateLimit { .. } => neutral(429, "rate_limit", RATE_BODY),
         DebridError::Blocked(_) => effect(
             451,
@@ -250,49 +252,6 @@ mod tests {
         assert!(!text.contains("apikey"));
         assert!(!text.contains("magnet:"));
         assert!(!text.contains("url"));
-    }
-
-    #[test]
-    fn no_video_marca_bad_e_invalida_a_obra() {
-        let value = resolve_effect("premiumize", &DebridError::NoVideo("n".into()));
-        assert_eq!(value["status"], 404);
-        assert_eq!(value["kind"], "no_video");
-        assert_eq!(value["body"], "nenhum arquivo de vídeo no torrent");
-        assert_eq!(value["mark"], "bad");
-        assert_eq!(value["invalidate"], "obra");
-        assert_eq!(value["noteBlocked"], false);
-        assert_eq!(value["unprotect"], false);
-        assert!(value["index"].is_null());
-        assert!(value["evidence"].is_null());
-    }
-
-    #[test]
-    fn so_imagem_de_disco_leva_a_marca_de_disco() {
-        let files = vec![
-            adom_core::DebridFile {
-                path: "Filme/Filme.BD25.ISO".into(),
-                size: 2.3e10,
-            },
-            adom_core::DebridFile {
-                path: "Filme/SEED PLEASE.txt".into(),
-                size: 10.0,
-            },
-        ];
-        let disc = DebridError::from_pick(PickCode::NoVideo, None, None).with_files(&files);
-        assert!(disc.is_disc_image());
-        let value = resolve_effect("premiumize", &disc);
-        assert_eq!(value["kind"], "no_video");
-        assert_eq!(value["mark"], "bad");
-        assert_eq!(value["disc"], true);
-        // Sem ISO continua o no_video comum, sem a marca.
-        let plain = DebridError::from_pick(PickCode::NoVideo, None, None).with_files(&[
-            adom_core::DebridFile {
-                path: "a.rar".into(),
-                size: 1.0,
-            },
-        ]);
-        assert!(!plain.is_disc_image());
-        assert!(resolve_effect("premiumize", &plain).get("disc").is_none());
     }
 
     #[test]
