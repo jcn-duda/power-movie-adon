@@ -103,14 +103,39 @@ fn fr_context_re() -> &'static Regex {
     )
 }
 
+// Contexto espanhol. "Temporada", "Completa", "Capítulo" e "Versión" também
+// são espanhóis, e o `Dual` dos sites de Espanha (Wolfmax4k, AtomoHD, pctnew)
+// é castelhano + inglês: "Tulsa King - Temporada 1 [WEB-DL 1080p][Cap.101]
+// [Dual DDP5.1 + Subs]" saía como BR dublado (medido em 2026-12-15).
+fn es_context_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    compile(
+        &RE,
+        "(?-u:\\b)(CASTELLANO|ESPA[NÑ]OL|LATINO|VOSE|CAP\\.? ?[0-9]{3,4})(?-u:\\b)|Ñ|ATOMOHD|PCTNEW|PCTRELOAD|PCTMIX|NEWPCT|WOLFMAX|DESCARGAS2020|DONTORRENT|MEJORTORRENT|ELITETORRENT",
+    )
+}
+
+// Vocabulário que só o português tem (o espanhol diz "doblado"/"doblaje").
+fn pt_only_vocab_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    compile(&RE, "(?-u:\\b)(DUBLAD[OA]S?|DUBLAGEM)(?-u:\\b)")
+}
+
 /// Sinal PT para o caso `Dual` do `looks_pt_br`, que PROMOVE a release a BR
 /// dublada. Mais estreito que `has_pt_signs`, que absolve na limpeza e não
-/// pode encolher: Ã/Õ, vocabulário PT e site BR valem sempre; `Ç` e as
-/// preposições só fora de contexto francês.
+/// pode encolher: Ã/Õ e site BR valem sempre; o vocabulário PT só fora de
+/// contexto espanhol (lá só o que não é espanhol); `Ç` e as preposições só
+/// fora de contexto francês e espanhol.
 pub(crate) fn has_pt_signs_for_dual(title: &str) -> bool {
     let t = js_canon(title);
     let strong = |c: char| c == 'Ã' || c == 'Õ';
-    if t.contains(strong) || pt_vocab_re().is_match(&t) || br_mark_re().is_match(&t) {
+    if t.contains(strong) || br_mark_re().is_match(&t) {
+        return true;
+    }
+    if es_context_re().is_match(&t) {
+        return pt_only_vocab_re().is_match(&t);
+    }
+    if pt_vocab_re().is_match(&t) {
         return true;
     }
     if fr_context_re().is_match(&t) {
