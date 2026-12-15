@@ -117,7 +117,7 @@ pub fn build_orchestrator_from(
     // `raw:v1` do BLUDV: SÓ no caminho vivo. O store é o mesmo `cache.db` que
     // o Node usa (chave/valor idênticos).
     let raw_store = open_bludv_raw_store();
-    let native = adom_search::orchestrator::try_native_collectors_with_bludv_store(raw_store);
+    let (native, usenet) = adom_search::orchestrator::try_native_collectors_split(raw_store);
     if native.is_empty() {
         return Err(
             "nenhuma fonte nativa montada (Jackett/Prowlarr/Torrentio/BLUDV/Mico): \
@@ -131,7 +131,7 @@ pub fn build_orchestrator_from(
     } else {
         Arc::new(CompositeCollector::new(native))
     };
-    orch = orch.with_collector(collector);
+    orch = orch.with_collector(collector).with_usenet_collector(usenet);
     match NodeRoutes::from_env() {
         Some(routes) => {
             let routes = Arc::new(routes);

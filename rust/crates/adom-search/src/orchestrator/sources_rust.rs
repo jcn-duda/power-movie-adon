@@ -29,6 +29,14 @@ use super::torrentio_collector::try_torrentio_collector_from_env;
 pub fn try_native_collectors_with_bludv_store(
     raw_store: Option<Arc<dyn RawStore>>,
 ) -> Vec<Arc<dyn Collector>> {
+    try_native_collectors_split(raw_store).0
+}
+
+/// Mesma lista, mais o coletor Usenet à parte (o MESMO `Arc` que está na
+/// lista): a via instantânea o consulta sozinho antes de responder.
+pub fn try_native_collectors_split(
+    raw_store: Option<Arc<dyn RawStore>>,
+) -> (Vec<Arc<dyn Collector>>, Option<Arc<dyn Collector>>) {
     let mut native: Vec<Arc<dyn Collector>> = Vec::new();
     if let Some(collector) = try_jackett_collector_from_env() {
         native.push(Arc::new(collector));
@@ -45,8 +53,11 @@ pub fn try_native_collectors_with_bludv_store(
     if let Some(collector) = try_mico_collector_from_env() {
         native.push(Arc::new(collector));
     }
+    let mut usenet: Option<Arc<dyn Collector>> = None;
     if let Some(collector) = try_nzbgeek_collector_from_env(raw_store) {
-        native.push(Arc::new(collector));
+        let collector: Arc<dyn Collector> = Arc::new(collector);
+        usenet = Some(collector.clone());
+        native.push(collector);
     }
-    native
+    (native, usenet)
 }

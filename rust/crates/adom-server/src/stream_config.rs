@@ -44,6 +44,9 @@ pub fn orchestrator_config_from_env() -> OrchestratorConfig {
     if let Some(ms) = env_i64("SEARCH_INDEX_RESCUE_MIN_MS") {
         cfg.search_index_rescue_min_ms = ms;
     }
+    if let Some(ms) = env_i64("NZBGEEK_INLINE_MAX_MS") {
+        cfg.nzb_inline_max_ms = ms;
+    }
     if let Some(ms) = env_i64("SEARCH_TAIL_COLLECT_MS") {
         cfg.tail_collect_ms = ms;
     }

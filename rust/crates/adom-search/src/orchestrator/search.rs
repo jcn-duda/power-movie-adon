@@ -62,11 +62,16 @@ impl Orchestrator {
             Some(fast) if fast.instant || defer_live => {
                 // A resposta sai do acervo; a coleta ao vivo inteira roda
                 // no tail e entra por promoção tardia.
-                let fast_items = fast.items;
+                let mut fast_items = fast.items;
+                // Usenet ANTES de responder (com teto): nenhuma fonte ao vivo
+                // entra aqui e o Usenet só chegava na 2ª busca. O tail
+                // consulta de novo e acha a mesma resposta no `raw:v1`.
+                let usenet_items = self.usenet_inline(&input, &meta).await;
+                let fast_for_tail = fast_items.clone();
+                fast_items.extend(usenet_items);
                 let this = self.clone();
                 let input_tail = self.tail_input(&input);
                 let meta_tail = meta.clone();
-                let fast_for_tail = fast_items.clone();
                 // O tail precisa do estado FINAL pós-completion para a
                 // promoção tardia; a task o espelha no compartilhado.
                 let tail_live = shared_live_state();

@@ -31,6 +31,7 @@ mod account_metrics;
 mod bludv_collect;
 mod bludv_collector;
 mod collect;
+mod usenet_inline;
 mod composite_collector;
 mod config;
 mod config_options;
@@ -158,7 +159,7 @@ pub use meta_native::{meta_from_lookup, NativeMetaSource, DEFAULT_LOOKUP_TIMEOUT
 pub use mico_collector::{try_mico_collector_from_env, MicoCollector};
 pub use prowlarr_collector::{try_prowlarr_collector_from_env, ProwlarrCollector};
 pub use respond::{SearchOutcome, StreamRequest, NOTICE_SEARCHING};
-pub use sources_rust::try_native_collectors_with_bludv_store;
+pub use sources_rust::{try_native_collectors_split, try_native_collectors_with_bludv_store};
 pub use tail::{
     EffectsBatch, IndexBatch, NodeTailEffects, NoopTailEffects, TailEffects, TailJob, TailPlan,
 };
@@ -214,6 +215,9 @@ pub struct Orchestrator {
     /// gate injeta o lote capturado VERBATIM (com as anotações do build) em vez
     /// de re-derivá-lo das fontes nativas. `None` em produção.
     frozen_fast_path: Option<fast_path::FastPath>,
+    /// Coletor Usenet (o MESMO `Arc` que está no composto): a via instantânea
+    /// o consulta sozinho antes de responder. `None` = sem NZBGeek montado.
+    usenet: Option<Arc<dyn Collector>>,
 }
 
 /// Collector que falha sempre: default do crate até a integração (`adom-server`)
@@ -267,6 +271,7 @@ impl Orchestrator {
             bank: None,
             known_broken: None,
             frozen_fast_path: None,
+            usenet: None,
         }
     }
 
@@ -308,6 +313,11 @@ impl Orchestrator {
     ) -> Self {
         self.files_at_build = files.map(Arc::new);
         self.totals_at_build = totals.map(Arc::new);
+        self
+    }
+
+    pub fn with_usenet_collector(mut self, collector: Option<Arc<dyn Collector>>) -> Self {
+        self.usenet = collector;
         self
     }
 
