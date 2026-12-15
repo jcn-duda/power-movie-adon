@@ -3,7 +3,8 @@
 //! Baixa o `.nzb` do NZBGeek reconstruindo a URL pelo `guid` + `NZBGEEK_API_KEY`
 //! do `.env` (nunca da URL do cliente) e sobe o buffer ao debrid.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -15,11 +16,12 @@ use adom_debrid::torbox_usenet::{self, NzbPlayOutcome};
 use adom_debrid::{DebridError, HttpClient};
 use adom_search::{resolve_nzb_from, verify_resolve_nzb, ResolveVerify};
 use adom_sources::{is_valid_nzb_guid, NzbgeekClient};
+use adom_store::StreamsStore;
 use axum::{body::Body, response::IntoResponse};
 use http::header::{CONTENT_TYPE, LOCATION};
 use http::{HeaderValue, Method, Response, StatusCode};
 
-use crate::resolve_hint::{ep_parts, parse_hint_json};
+use crate::resolve_hint::{ep_parts, hint_imdb, parse_hint_json};
 use crate::resolve_native::{debrid_config, defaults_from_env};
 
 const NZBF_TTL_MS: i64 = 5 * 60_000;
@@ -30,6 +32,41 @@ const NZBDL_TTL_SECS: i64 = 3 * 24 * 3600;
 
 static NZB_FILE_MEMO: OnceLock<Mutex<HashMap<String, (Vec<u8>, i64)>>> = OnceLock::new();
 static NZB_DL_MEMO: OnceLock<Mutex<HashMap<String, (String, i64)>>> = OnceLock::new();
+/// Store das listas (`streams.db`), posto no boot do gateway.
+static STREAMS: OnceLock<Arc<StreamsStore>> = OnceLock::new();
+/// Downloads que já viraram "pronto" neste processo (chave do memo).
+static READY_SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+
+/// Liga a invalidação das listas ao play: chamado uma vez, no boot.
+pub fn set_streams_store(store: Arc<StreamsStore>) {
+    let _ = STREAMS.set(store);
+}
+
+/// `true` só na PRIMEIRA vez que o download aparece pronto: o play seguinte
+/// do mesmo stream não apaga o cache de novo.
+fn first_ready(dl_key: &str) -> bool {
+    READY_SEEN
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .map(|mut seen| seen.insert(dl_key.to_string()))
+        .unwrap_or(false)
+}
+
+/// A lista da obra foi montada com o ⏳ (o `transfer/list` ainda não tinha o
+/// download pronto) e fica no cache: sem isto o ⚡ só aparecia quando ele
+/// vencesse, com o vídeo já tocando (medido em 2026-12-15).
+fn invalidate_obra_on_ready(dl_key: &str, hint: &str) {
+    let imdb = hint_imdb(hint);
+    if imdb.is_empty() || !first_ready(dl_key) {
+        return;
+    }
+    if let Some(store) = STREAMS.get() {
+        match store.invalidate_for_obra(&imdb) {
+            Ok(n) => eprintln!("[nzb] {imdb}: download pronto, {n} lista(s) invalidada(s)"),
+            Err(err) => eprintln!("[nzb] {imdb}: invalidação falhou: {err}"),
+        }
+    }
+}
 
 pub fn is_native_resolve_nzb(method: &Method, path: &str) -> bool {
     (*method == Method::GET || *method == Method::HEAD)
@@ -110,6 +147,9 @@ pub async fn handle(path: &str, query: Option<&str>, resolve_secret: &str) -> Re
     }
 
     log_outcome(&guid, &config.service, cached_dl_id.is_some(), &outcome);
+    if matches!(outcome, Ok(NzbPlayOutcome::Ready { .. })) {
+        invalidate_obra_on_ready(&dl_key, &play.hint);
+    }
     let prepare = query.is_some_and(|q| q.split('&').any(|p| p == "prepare=1"));
     respond(outcome, &dl_key, cached_dl_id.as_deref(), prepare)
 }

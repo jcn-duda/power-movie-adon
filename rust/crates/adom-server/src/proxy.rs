@@ -113,6 +113,9 @@ pub async fn run(config: Config) -> Result<(), String> {
     } else {
         None
     };
+    if let Some(streams) = stores.as_ref().and_then(|s| s.streams.clone()) {
+        resolve_nzb::set_streams_store(streams);
+    }
     // Donos nativos de efeito: o canal do Chupim e o warmer do RD nascem ANTES
     // do orquestrador porque o tail é construído junto com ele. Sem
     // `AUTOFETCH_WORKER=on` o handle é `prepared` e `RD_WARM` desligado devolve

@@ -73,3 +73,10 @@ async fn progresso_ou_404_conforme_o_cliente() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[test]
+fn pronto_invalida_uma_vez_por_download() {
+    assert!(first_ready("nzbdl:teste:a"));
+    assert!(!first_ready("nzbdl:teste:a"));
+    assert!(first_ready("nzbdl:teste:b"));
+}
