@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::error::DebridError;
 use crate::http::Call;
 use crate::premiumize::Premiumize;
-use crate::torbox_usenet::{multipart_nzb_body, NzbPlayOutcome};
+use crate::torbox_usenet::{multipart_nzb_body, nzb_progress, NzbPlayOutcome};
 
 const CALL_TIMEOUT: Duration = Duration::from_millis(8_000);
 const MAX_POLLS: u32 = 4;
@@ -32,7 +32,7 @@ pub async fn resolve_nzb(
     // (`<guid>.nzb`, medido em 2026-12-14), então a conta é a memória — vale
     // depois de deploy e para download iniciado por outra instância.
     let wanted = cached_dl_id.filter(|s| !s.is_empty());
-    if let Ok(Some(entry)) = find_transfer(pm, api_key, wanted, guid).await {
+    if let Some(entry) = find_transfer(pm, api_key, wanted, guid).await? {
         let tr_id = entry
             .get("id")
             .and_then(Value::as_str)
@@ -44,8 +44,14 @@ pub async fn resolve_nzb(
                 download_id: tr_id,
             });
         }
+        if wanted == Some(tr_id.as_str())
+            && entry.get("status").and_then(Value::as_str) == Some("error")
+        {
+            return Err(DebridError::other("falha no transfer usenet"));
+        }
         if entry.get("status").and_then(Value::as_str) != Some("error") {
             return Ok(NzbPlayOutcome::Pending {
+                progress: nzb_progress(&entry),
                 download_id: (!tr_id.is_empty()).then_some(tr_id),
             });
         }
@@ -85,14 +91,19 @@ pub async fn resolve_nzb(
         .filter(|s| !s.is_empty())
         .map(str::to_string)
     else {
-        return Ok(NzbPlayOutcome::Pending { download_id: None });
+        return Ok(NzbPlayOutcome::Pending {
+            download_id: None,
+            progress: None,
+        });
     };
 
+    let mut progress = None;
     for attempt in 0..MAX_POLLS {
         if attempt > 0 && !poll_wait.is_zero() {
             tokio::time::sleep(poll_wait).await;
         }
         if let Some(entry) = find_transfer(pm, api_key, Some(&tr_id), guid).await? {
+            progress = nzb_progress(&entry).or(progress);
             if let Some(url) = resolve_finished(pm, api_key, &entry, hint).await? {
                 return Ok(NzbPlayOutcome::Ready {
                     url,
@@ -110,6 +121,7 @@ pub async fn resolve_nzb(
     }
 
     Ok(NzbPlayOutcome::Pending {
+        progress,
         download_id: Some(tr_id),
     })
 }

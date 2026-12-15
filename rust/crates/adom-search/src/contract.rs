@@ -24,7 +24,7 @@
 //! a ordem de lista nem a de chaves.
 use serde::{Deserialize, Serialize};
 
-/// `behaviorHints` do Stremio; o construtor só publica `bingeGroup`.
+/// `behaviorHints` do Stremio; inclui o preparo opcional do Power Movie.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct BehaviorHints {
     /// Agrupa episódios da mesma release no autoplay do Stremio.
@@ -39,6 +39,20 @@ pub struct BehaviorHints {
     /// Cliente Stremio comum ignora a chave.
     #[serde(rename = "adomDisc", skip_serializing_if = "Option::is_none", default)]
     pub adom_disc: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub provider: Option<String>,
+    #[serde(
+        rename = "requiresDebridCaching",
+        skip_serializing_if = "Option::is_none",
+        default
+    )]
+    pub requires_debrid_caching: Option<bool>,
+    #[serde(
+        rename = "debridPrepareUrl",
+        skip_serializing_if = "Option::is_none",
+        default
+    )]
+    pub debrid_prepare_url: Option<String>,
 }
 
 /// Um item de `streams`. Todos os campos são opcionais porque cada variante

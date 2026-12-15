@@ -13,7 +13,7 @@ use crate::torbox::TorBox;
 const CALL_TIMEOUT: Duration = Duration::from_millis(8_000);
 const MAX_POLLS: u32 = 4;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum NzbPlayOutcome {
     Ready {
         url: String,
@@ -21,11 +21,22 @@ pub enum NzbPlayOutcome {
     },
     Pending {
         download_id: Option<String>,
+        progress: Option<f64>,
     },
     /// O download lembrado não existe mais no debrid e não veio `.nzb` para
     /// criar outro: o chamador baixa o `.nzb` e chama de novo. Assim o play
     /// que reaproveita um download não gasta um `t=get` do NZBGeek.
     NeedNzb,
+}
+
+pub(crate) fn nzb_progress(entry: &Value) -> Option<f64> {
+    let raw = entry.get("progress")?;
+    let n = raw
+        .as_f64()
+        .or_else(|| raw.as_str()?.trim().parse::<f64>().ok())?;
+    (0.0..=100.0)
+        .contains(&n)
+        .then_some(if n > 1.0 { n / 100.0 } else { n })
 }
 
 pub fn multipart_nzb_body(
@@ -63,7 +74,7 @@ pub async fn resolve_nzb(
         return Err(DebridError::other("TORBOX_API_BASE invalida"));
     }
     if let Some(dl_id) = cached_dl_id.filter(|s| !s.is_empty()) {
-        if let Ok(Some(entry)) = fetch_entry(tb, api_key, dl_id).await {
+        if let Some(entry) = fetch_entry(tb, api_key, dl_id).await? {
             if is_ready(&entry) {
                 if let Some(url) = request_link(tb, api_key, dl_id, &entry, hint).await? {
                     return Ok(NzbPlayOutcome::Ready {
@@ -73,6 +84,7 @@ pub async fn resolve_nzb(
                 }
             }
             return Ok(NzbPlayOutcome::Pending {
+                progress: nzb_progress(&entry),
                 download_id: Some(dl_id.to_string()),
             });
         }
@@ -113,14 +125,19 @@ pub async fn resolve_nzb(
             _ => None,
         })
     else {
-        return Ok(NzbPlayOutcome::Pending { download_id: None });
+        return Ok(NzbPlayOutcome::Pending {
+            download_id: None,
+            progress: None,
+        });
     };
 
+    let mut progress = None;
     for attempt in 0..MAX_POLLS {
         if attempt > 0 && !poll_wait.is_zero() {
             tokio::time::sleep(poll_wait).await;
         }
         if let Some(entry) = fetch_entry(tb, api_key, &dl_id).await? {
+            progress = nzb_progress(&entry).or(progress);
             if is_ready(&entry) {
                 if let Some(url) = request_link(tb, api_key, &dl_id, &entry, hint).await? {
                     return Ok(NzbPlayOutcome::Ready {
@@ -133,6 +150,7 @@ pub async fn resolve_nzb(
     }
 
     Ok(NzbPlayOutcome::Pending {
+        progress,
         download_id: Some(dl_id),
     })
 }

@@ -110,23 +110,60 @@ pub async fn handle(path: &str, query: Option<&str>, resolve_secret: &str) -> Re
     }
 
     log_outcome(&guid, &config.service, cached_dl_id.is_some(), &outcome);
+    let prepare = query.is_some_and(|q| q.split('&').any(|p| p == "prepare=1"));
+    respond(outcome, &dl_key, cached_dl_id.as_deref(), prepare)
+}
+
+fn respond(
+    outcome: Result<NzbPlayOutcome, DebridError>,
+    dl_key: &str,
+    remembered: Option<&str>,
+    prepare: bool,
+) -> Response<Body> {
+    use serde_json::json;
+    let status = |body| {
+        (
+            [(http::header::CACHE_CONTROL, "no-store")],
+            axum::Json(body),
+        )
+            .into_response()
+    };
     match outcome {
         Ok(NzbPlayOutcome::Ready { url, download_id }) => {
-            set_dl_memo(&dl_key, &download_id);
+            set_dl_memo(dl_key, &download_id);
+            if prepare {
+                return status(json!({"state":"ready","url":url}));
+            }
             let Ok(loc) = HeaderValue::from_str(&url) else {
                 return text_res(StatusCode::BAD_GATEWAY, "url invalida");
             };
             (StatusCode::FOUND, [(LOCATION, loc)]).into_response()
         }
-        Ok(NzbPlayOutcome::Pending { download_id }) => {
-            if let Some(id) = download_id {
-                set_dl_memo(&dl_key, &id);
+        Ok(NzbPlayOutcome::Pending {
+            download_id,
+            progress,
+        }) => {
+            if let Some(id) = download_id.as_deref().filter(|id| Some(*id) != remembered) {
+                set_dl_memo(dl_key, id);
+            }
+            if prepare {
+                if download_id.is_none() {
+                    return status(
+                        json!({"state":"failed","message":"O serviço não confirmou o download Usenet."}),
+                    );
+                }
+                return status(json!({"state":"preparing","progress":progress}));
             }
             text_res(StatusCode::NOT_FOUND, "ainda baixando")
         }
-        // Mesmo com o `.nzb` na mão o adaptador não criou nada: trata como
-        // "ainda baixando" em vez de inventar um erro.
+        Ok(NzbPlayOutcome::NeedNzb) if prepare => status(json!({"state":"failed"})),
         Ok(NzbPlayOutcome::NeedNzb) => text_res(StatusCode::NOT_FOUND, "ainda baixando"),
+        Err(DebridError::RateLimit { .. }) if prepare => {
+            text_res(StatusCode::TOO_MANY_REQUESTS, "limite")
+        }
+        Err(_) if prepare => status(json!({
+            "state":"failed","message":"Falha ao preparar o download Usenet."
+        })),
         Err(err) => debrid_error_response(err),
     }
 }
@@ -168,7 +205,10 @@ async fn run_adapter(
             .await
         }
         // `handle` já recusou outro serviço antes de chegar aqui.
-        _ => Ok(NzbPlayOutcome::Pending { download_id: None }),
+        _ => Ok(NzbPlayOutcome::Pending {
+            download_id: None,
+            progress: None,
+        }),
     }
 }
 
@@ -279,7 +319,11 @@ fn log_outcome(
         "[nzb] play {} {service} {}{}",
         &guid[..guid.len().min(8)],
         outcome_label(outcome),
-        if remembered { " (download lembrado)" } else { "" }
+        if remembered {
+            " (download lembrado)"
+        } else {
+            ""
+        }
     );
 }
 
@@ -323,47 +367,5 @@ fn now_ms() -> i64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use adom_search::ResolveSigner;
-
-        #[test]
-    fn rotulo_do_play_sem_dado_sensivel() {
-        assert_eq!(outcome_label(&Ok(NzbPlayOutcome::Pending { download_id: None })), "baixando");
-        assert_eq!(outcome_label(&Ok(NzbPlayOutcome::NeedNzb)), "sem-download");
-        assert_eq!(outcome_label(&Err(DebridError::Quota("x".into()))), "erro=quota");
-    }
-
-    #[tokio::test]
-    async fn recusa_guid_invalido_e_assinatura_errada() {
-        let res = handle("/resolve-nzb/bad!", None, "sec").await;
-        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
-
-        let seg = adom_core::encode_config(&serde_json::json!({
-            "ds": "torbox",
-            "dk": "tb-key"
-        }));
-        let res = handle(
-            &format!("/{seg}/resolve-nzb/a08d5e832204d168af67d033ae7e2236"),
-            Some("sig=deadbeef"),
-            "sec",
-        )
-        .await;
-        assert_eq!(res.status(), StatusCode::FORBIDDEN);
-    }
-
-    #[tokio::test]
-    async fn assinatura_de_resolve_nao_valida_em_resolve_nzb() {
-        let signer = ResolveSigner {
-            prefix: String::new(),
-            secret: "sec".into(),
-            season: None,
-            episode: None,
-            imdb_id: None,
-            work_hint: None,
-        };
-        let guid = "a08d5e832204d168af67d033ae7e2236";
-        let url_nzb = signer.nzb_url(guid, false);
-        assert!(url_nzb.starts_with("/resolve-nzb/"));
-    }
-}
+#[path = "resolve_nzb_tests.rs"]
+mod tests;

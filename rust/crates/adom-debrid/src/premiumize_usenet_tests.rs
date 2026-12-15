@@ -138,7 +138,8 @@ async fn play_sem_memoria_acha_o_transfer_pelo_nome_e_nao_pede_nzb() {
     assert_eq!(
         out,
         NzbPlayOutcome::Pending {
-            download_id: Some("t2".into())
+            download_id: Some("t2".into()),
+            progress: Some(0.4),
         }
     );
 }

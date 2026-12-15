@@ -67,6 +67,12 @@ pub(super) fn finish_value(
             stream.item.url = Some(url);
             stream.item.info_hash = None;
             stream.item.sources = None;
+            let hints = stream
+                .item
+                .behavior_hints
+                .get_or_insert_with(Default::default);
+            hints.provider = Some("NZB".into());
+            hints.requires_debrid_caching = (!stream.cached).then_some(true);
             let tag = nzb_tag(short, &debrid.service, stream.cached);
             if let Some(name) = stream.item.name.clone() {
                 stream.item.name = Some(if name.contains("[P2P]") {
@@ -227,7 +233,80 @@ pub(super) fn nzb_tag(short: &str, service: &str, ready: bool) -> String {
 
 #[cfg(test)]
 mod nzb_tag_tests {
-    use super::nzb_tag;
+    use super::*;
+
+    #[test]
+    fn nzb_preparo_so_para_pendente_e_host_so_na_resposta() {
+        use super::super::respond::{entry_streams, StreamRequest};
+        use crate::list_builder::{BuiltList, BuiltStream};
+        let guid = "1128b6d3766ead515850c3435dc8d61c";
+        let streams = [false, true]
+            .into_iter()
+            .map(|cached| BuiltStream {
+                item: StreamItem::default(),
+                is_br: false,
+                notice: false,
+                cached,
+                info_hash: None,
+                dubbed: false,
+                multi_work_admitted: false,
+                p2p: false,
+                multi_work: false,
+                nzb_id: Some(guid.into()),
+            })
+            .collect();
+        let debrid = DebridContext {
+            service: "premiumize".into(),
+            api_key: "key".into(),
+            ..Default::default()
+        };
+        let signer = ResolveSigner {
+            secret: "secret".into(),
+            season: Some(1),
+            episode: Some(1),
+            ..Default::default()
+        };
+        let entry = finish_value(
+            BuiltList {
+                streams,
+                ..Default::default()
+            },
+            &SearchMeta::default(),
+            false,
+            true,
+            &debrid,
+            "test",
+            &signer,
+            &OrchestratorConfig::default(),
+            false,
+            0,
+        )
+        .entry;
+        assert!(entry.streams[0]
+            .behavior_hints
+            .as_ref()
+            .unwrap()
+            .debrid_prepare_url
+            .is_none());
+        let req = StreamRequest {
+            origin: Some("https://addon.test".into()),
+            ..Default::default()
+        };
+        let items = entry_streams(&entry, &req);
+        let json = serde_json::to_value(&items).unwrap();
+        let hints = &json[0]["behaviorHints"];
+        assert_eq!(hints["provider"], "NZB");
+        assert_eq!(hints["requiresDebridCaching"], true);
+        assert_eq!(
+            hints["debridPrepareUrl"],
+            format!(
+                "https://addon.test{}&prepare=1",
+                signer.nzb_url(guid, false)
+            )
+        );
+        assert!(json[1]["behaviorHints"]["debridPrepareUrl"].is_null());
+        assert!(json[1]["behaviorHints"]["requiresDebridCaching"].is_null());
+    }
 
     #[test]
     fn rotulo_usenet_promete_so_o_que_o_play_entrega() {

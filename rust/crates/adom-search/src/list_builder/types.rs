@@ -364,7 +364,13 @@ pub fn apply_notice_origin(
             }
             // Path+query relativo (o HMAC não cobre o host); absoluto legado
             // troca só o origin — aqui o build só produz relativo.
-            item.url = Some(format!("{base}{url}"));
+            let absolute = format!("{base}{url}");
+            if let Some(hints) = item.behavior_hints.as_mut() {
+                if hints.requires_debrid_caching == Some(true) {
+                    hints.debrid_prepare_url = Some(format!("{absolute}&prepare=1"));
+                }
+            }
+            item.url = Some(absolute);
         }
         out.push(item);
     }
