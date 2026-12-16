@@ -65,7 +65,9 @@ pub fn origin_is_br(item: &RawItem, title: &str, audit: &AudioAudit) -> bool {
     if item.pt_title_dual || looks_pt_br(title) {
         return true;
     }
-    if !item.is_br {
+    // `bank_br_dub`: o acervo viu este hash num post BR dublado; o veto de
+    // espelho de cena EN abaixo vale igual.
+    if !item.is_br && !item.bank_br_dub {
         return false;
     }
     let pt: Vec<&str> = audit.pt_markers.iter().map(String::as_str).collect();
@@ -194,13 +196,17 @@ pub fn audio_proof(item: &RawItem, title: &str, is_br: bool, audit: &AudioAudit)
     } else {
         String::new()
     };
-    let bank_dub = item.from_fallback
+    // Reserva 📦 com `dubbed=1`, ou item vivo cujo hash o acervo grava como
+    // BR dublado (`bank_br_dub`): mesmas guardas nos dois.
+    let bank_marked = item.bank_br_dub
+        || (item.from_fallback
+            && item
+                .extra
+                .get("dubbed")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(false));
+    let bank_dub = bank_marked
         && is_br
-        && item
-            .extra
-            .get("dubbed")
-            .and_then(|value| value.as_bool())
-            .unwrap_or(false)
         && !item.br_origin_only
         && !title_claim
         && !claim_contradicted

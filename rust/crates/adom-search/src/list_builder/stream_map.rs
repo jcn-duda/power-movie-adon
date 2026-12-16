@@ -141,13 +141,13 @@ pub fn map_stream(
                 .extra
                 .insert("_fallbackFetchable".into(), true.into());
         }
-        // Dublado que só o banco sabe: o classificador da captura marcou
-        // `dubbed=1` mesmo sem o título citar áudio. `ranking_to_pool` lê
-        // `bankDub` para a vaga BR e o pool do Chupim (card irmão do
-        // `_bankDub` do TS, que sai antes do protocolo).
-        if proof.bank_dub {
-            stream.extra.insert("bankDub".into(), true.into());
-        }
+    }
+    // Dublado que só o banco sabe (reserva 📦 ou hash vivo herdando o acervo):
+    // o classificador da captura marcou `dubbed=1` mesmo sem o título citar
+    // áudio. `ranking_to_pool` lê `bankDub` para a vaga BR e o pool do Chupim
+    // (card irmão do `_bankDub` do TS, que sai antes do protocolo).
+    if proof.bank_dub {
+        stream.extra.insert("bankDub".into(), true.into());
     }
     // Foto do índice: o `finish` também a conta como reserva na lista (TTL
     // curto), igual ao `fallbackInList` do TS.

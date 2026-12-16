@@ -70,6 +70,8 @@ pub struct RawItem {
     pub bank_dn: Option<String>,
     /// O acervo já aprovou este hash em outras obras — refeito a cada build.
     pub shared_by_other_works: bool,
+    /// Hash vivo que o acervo grava como BR dublado sem mentira — refeito a cada build.
+    pub bank_br_dub: bool,
     /// Pack multiobra ADMITIDO (opt-in TMDB) — refeito a cada build.
     pub multi_work_admitted: bool,
     /// Identificador NZB (guid de 32-hex) para a faixa paralela Usenet.
@@ -247,10 +249,8 @@ pub fn raw_item_from_value(v: &Value) -> RawItem {
         pt_title_dual: bool_of("ptTitleDual"),
         tracker: str_of(&["tracker", "Tracker", "Indexer"]),
         media_source: str_of(&["mediaSource"]),
-        bank_dn: None,
-        shared_by_other_works: false,
-        multi_work_admitted: false,
         extra,
+        ..RawItem::default()
     }
 }
 

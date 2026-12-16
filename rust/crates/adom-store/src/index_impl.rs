@@ -158,6 +158,15 @@ impl MagnetBankSource for MagnetBankStore {
         MagnetBankStore::other_works_passed(self, hashes, imdb).unwrap_or_default()
     }
 
+    fn br_dubbed_many(&self, hashes: &[String]) -> std::collections::HashSet<String> {
+        MagnetBankStore::list_magnets_many(self, hashes)
+            .unwrap_or_default()
+            .into_values()
+            .filter(|magnet| magnet.is_br && magnet.dubbed && !magnet.lied)
+            .map(|magnet| magnet.hash.to_lowercase())
+            .collect()
+    }
+
     fn mark_filter_outcome(
         &self,
         entered: &[Value],

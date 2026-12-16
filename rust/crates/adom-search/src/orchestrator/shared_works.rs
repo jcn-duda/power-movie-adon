@@ -38,6 +38,45 @@ pub(super) fn mark_shared_works<'a>(
     Cow::Owned(out)
 }
 
+/// Herança do `_bankDub` pelo item VIVO de mesmo hash. A reserva 📦 homônima
+/// sai do lote (o vivo é a autoridade), e com ela sumia o que o acervo sabe do
+/// hash: o post BR "[1080p BLU-RAY DUBLADO]" republicado por um indexer global
+/// como "PORTUGUESE 1080p BluRay" ficava fora do pool BR do Chupim (Chico
+/// Xavier, 2026-12-15). A marca só alimenta origem e `_bankDub`, com as guardas
+/// da reserva (`audio_proof`); o filtro de título continua lendo `is_br`.
+pub(super) fn mark_bank_br_dub<'a>(
+    bank: Option<&dyn MagnetBankSource>,
+    items: &'a [RawItem],
+) -> Cow<'a, [RawItem]> {
+    let Some(bank) = bank else {
+        return Cow::Borrowed(items);
+    };
+    let hashes: Vec<String> = items
+        .iter()
+        .filter(|item| !item.from_fallback)
+        .map(RawItem::hash)
+        .filter(|hash| !hash.is_empty())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    if hashes.is_empty() {
+        return Cow::Borrowed(items);
+    }
+    let marked = bank.br_dubbed_many(&hashes);
+    if marked.is_empty() {
+        return Cow::Borrowed(items);
+    }
+    let mut out = items.to_vec();
+    for item in out.iter_mut().filter(|item| !item.from_fallback) {
+        item.bank_br_dub = marked.contains(&item.hash());
+    }
+    Cow::Owned(out)
+}
+
 #[cfg(test)]
 #[path = "shared_works_tests.rs"]
 mod shared_works_tests;
+
+#[cfg(test)]
+#[path = "bank_br_dub_tests.rs"]
+mod bank_br_dub_tests;

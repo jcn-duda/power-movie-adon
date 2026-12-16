@@ -182,6 +182,7 @@ impl Orchestrator {
             meta,
             self.config.build.foreign_magnet_min_works,
         );
+        let items = super::shared_works::mark_bank_br_dub(self.bank.as_deref(), &items);
         let items: &[RawItem] = &items;
         let opts = build_options_from(&input.options, &self.config.build);
         let debrid_ctx = self.debrid_context(input, deadline_at);

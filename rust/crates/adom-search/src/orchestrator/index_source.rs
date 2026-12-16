@@ -132,6 +132,13 @@ pub trait MagnetBankSource: Send + Sync {
         std::collections::BTreeMap::new()
     }
 
+    /// Dos `hashes`, os que o acervo grava como origem BR + dublado e sem
+    /// mentira (`is_br=1`, `dubbed=1`, `lied=0`). Default vazio: stub de teste
+    /// e colhedor não herdam a marca.
+    fn br_dubbed_many(&self, _hashes: &[String]) -> std::collections::HashSet<String> {
+        std::collections::HashSet::new()
+    }
+
     fn mark_filter_outcome(
         &self,
         entered: &[Value],
