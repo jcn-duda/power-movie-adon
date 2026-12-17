@@ -221,6 +221,11 @@ bootstrap_jackett_indexers() {
   # esta entregando (commit d218548).
   park_stock_indexer rutor
 
+  # magnetdownload morto (medido em 2026-12-17): Torznab ao vivo 0 itens em
+  # 25 s; 28 falhas BadGateway/GatewayTimeout + 37 downloads com falha de rede
+  # em 24 h. Estacionar no Jackett corta na fonte para qualquer instalação.
+  park_stock_indexer magnetdownload
+
   # `kickasstorrents-ws` VOLTOU (Jackett v0.24.2903, medido em 2026-10-24: 84
   # releases, 13 s com o Flare frio e 1 s com a sessao quente). Continua
   # passando pelo FlareSolverr, entao entra como INDEX-ONLY
