@@ -31,10 +31,10 @@ mod account_metrics;
 mod bludv_collect;
 mod bludv_collector;
 mod collect;
-mod usenet_inline;
 mod composite_collector;
 mod config;
 mod config_options;
+mod usenet_inline;
 // Métricas da checagem AllDebrid nativa: `debrid.al.*`.
 pub(crate) mod debrid_al_metrics;
 // Payloads dos efeitos de cauda (`EFFECTS_RUST`); a seleção mora no build.
@@ -157,13 +157,13 @@ pub use meta::{meta_from_response, MetaQuery, MetaSource, NodeMetaSource, Search
 pub use meta_metrics::{meta_metrics_restore, meta_metrics_snapshot, MetaMetrics};
 pub use meta_native::{meta_from_lookup, NativeMetaSource, DEFAULT_LOOKUP_TIMEOUT_MS};
 pub use mico_collector::{try_mico_collector_from_env, MicoCollector};
+pub use nzbgeek_collector::{try_nzbgeek_collector_from_env, NzbgeekCollector};
 pub use prowlarr_collector::{try_prowlarr_collector_from_env, ProwlarrCollector};
 pub use respond::{SearchOutcome, StreamRequest, NOTICE_SEARCHING};
 pub use sources_rust::{try_native_collectors_split, try_native_collectors_with_bludv_store};
 pub use tail::{
     EffectsBatch, IndexBatch, NodeTailEffects, NoopTailEffects, TailEffects, TailJob, TailPlan,
 };
-pub use nzbgeek_collector::{try_nzbgeek_collector_from_env, NzbgeekCollector};
 pub use torrentio_collector::{try_torrentio_collector_from_env, TorrentioCollector};
 pub use trace::{new_trace, TraceInput, TraceRecord, TraceResponseFacts};
 

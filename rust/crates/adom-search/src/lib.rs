@@ -79,8 +79,8 @@ pub use request::{
 pub use resolve_url::{
     debrid_api_key_from_encoded, effective_resolve_secret, encode_uri_component,
     parse_resolve_nzb_path, parse_resolve_path, resolve_nzb_from, resolve_play_from,
-    resolve_secret_for, verify_resolve_nzb, verify_resolve_play, ResolvePlay,
-    ResolveSigner, ResolveVerify,
+    resolve_secret_for, verify_resolve_nzb, verify_resolve_play, ResolvePlay, ResolveSigner,
+    ResolveVerify,
 };
 
 /// Trava ÚNICA dos testes que tocam env dentro do crate (bases de API em

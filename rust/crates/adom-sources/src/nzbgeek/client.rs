@@ -228,15 +228,13 @@ fn strip_episode_marker(title: &str) -> &str {
     let bytes = last.as_bytes();
     let is_marker = bytes.len() >= 2 && bytes[0].eq_ignore_ascii_case(&b's') && {
         let rest = &last[1..];
-        let (season, episode) = match rest.find(|c: char| c == 'e' || c == 'E') {
+        let (season, episode) = match rest.find(['e', 'E']) {
             Some(idx) => (&rest[..idx], Some(&rest[idx + 1..])),
             None => (rest, None),
         };
         !season.is_empty()
             && season.bytes().all(|b| b.is_ascii_digit())
-            && episode.map_or(true, |e| {
-                !e.is_empty() && e.bytes().all(|b| b.is_ascii_digit())
-            })
+            && episode.is_none_or(|e| !e.is_empty() && e.bytes().all(|b| b.is_ascii_digit()))
     };
     if is_marker {
         head.trim_end()

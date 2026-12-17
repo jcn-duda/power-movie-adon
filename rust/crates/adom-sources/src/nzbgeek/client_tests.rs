@@ -98,8 +98,14 @@ async fn estoura_cota_diaria_e_abre_breaker_em_500() {
         timeout_override_ms: None,
     };
 
-    assert_eq!(client.search_outcome(&args, None).await, NzbgeekOutcome::Failed);
-    assert_eq!(client.search_outcome(&args, None).await, NzbgeekOutcome::Failed);
+    assert_eq!(
+        client.search_outcome(&args, None).await,
+        NzbgeekOutcome::Failed
+    );
+    assert_eq!(
+        client.search_outcome(&args, None).await,
+        NzbgeekOutcome::Failed
+    );
     assert_eq!(
         client.search_outcome(&args, None).await,
         NzbgeekOutcome::QuotaExceeded
@@ -110,11 +116,16 @@ async fn estoura_cota_diaria_e_abre_breaker_em_500() {
 async fn baixa_nzb_por_guid_e_recusa_invalido() {
     let app = Router::new().route(
         "/api",
-        get(|Query(q): Query<std::collections::HashMap<String, String>>| async move {
-            assert_eq!(q.get("t").map(String::as_str), Some("get"));
-            assert_eq!(q.get("id").map(String::as_str), Some("a08d5e832204d168af67d033ae7e2236"));
-            "<nzb><file/></nzb>"
-        }),
+        get(
+            |Query(q): Query<std::collections::HashMap<String, String>>| async move {
+                assert_eq!(q.get("t").map(String::as_str), Some("get"));
+                assert_eq!(
+                    q.get("id").map(String::as_str),
+                    Some("a08d5e832204d168af67d033ae7e2236")
+                );
+                "<nzb><file/></nzb>"
+            },
+        ),
     );
     let url = spawn_mock(app).await;
     let client = NzbgeekClient::new(cfg(url)).unwrap();

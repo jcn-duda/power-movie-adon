@@ -5,8 +5,7 @@ use std::collections::HashSet;
 
 use adom_core::{
     decode_entities, filter_relevant_raw, filter_series_episode, normalize_title, sort_and_limit,
-    RankingStream, RelevanceQuery, RelevanceSettings, SortInput, SortOptions,
-    StreamDisplayConfig,
+    RankingStream, RelevanceQuery, RelevanceSettings, SortInput, SortOptions, StreamDisplayConfig,
 };
 
 use crate::raw_item::RawItem;
@@ -196,10 +195,22 @@ mod tests {
             ..RawItem::default()
         };
         let raw = vec![
-            make("Inception.2010.2160p.BluRay", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
-            make("Inception.2010.1080p.BluRay", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
-            make("Inception.2010.720p.BluRay", "cccccccccccccccccccccccccccccccc"),
-            make("Inception.2010.1080p.Dup", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+            make(
+                "Inception.2010.2160p.BluRay",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            ),
+            make(
+                "Inception.2010.1080p.BluRay",
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            ),
+            make(
+                "Inception.2010.720p.BluRay",
+                "cccccccccccccccccccccccccccccccc",
+            ),
+            make(
+                "Inception.2010.1080p.Dup",
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            ),
             make("Outro.Filme.2020.1080p", "dddddddddddddddddddddddddddddddd"),
         ];
         let out = build_nzb_streams(&raw, &ctx, &opts, &display);

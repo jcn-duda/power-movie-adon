@@ -22,15 +22,23 @@ impl Orchestrator {
     /// Itens da NZBGeek para a resposta da via instantânea. Vazio quando o
     /// usuário não ligou o Usenet, sem coletor, sem prazo ou no estouro do
     /// teto (o tail continua e o Usenet entra pela promoção tardia).
-    pub(super) async fn usenet_inline(&self, input: &SearchInput, meta: &SearchMeta) -> Vec<RawItem> {
+    pub(super) async fn usenet_inline(
+        &self,
+        input: &SearchInput,
+        meta: &SearchMeta,
+    ) -> Vec<RawItem> {
         let Some(usenet) = self.usenet.clone() else {
             return Vec::new();
         };
-        let budget = self.config.budgets.collection_budget(input.deadline_at, now_ms());
+        let budget = self
+            .config
+            .budgets
+            .collection_budget(input.deadline_at, now_ms());
         let Some(cap) = usenet_cap_ms(self.config.nzb_inline_max_ms, budget) else {
             return Vec::new();
         };
-        let mut selection = RequestSelection::from_options(&input.options, self.config.mico_default);
+        let mut selection =
+            RequestSelection::from_options(&input.options, self.config.mico_default);
         if selection.debrid_service.is_empty() {
             selection.debrid_service = self
                 .debrid_context(input, None)

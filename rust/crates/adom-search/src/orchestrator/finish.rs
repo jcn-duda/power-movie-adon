@@ -339,7 +339,11 @@ impl Orchestrator {
         }
     }
 
-    pub(super) fn debrid_context(&self, input: &SearchInput, deadline_at: Option<i64>) -> DebridContext {
+    pub(super) fn debrid_context(
+        &self,
+        input: &SearchInput,
+        deadline_at: Option<i64>,
+    ) -> DebridContext {
         DebridContext {
             service: str_of(&input.options, "debridService"),
             api_key: str_of(&input.options, "debridApiKey"),

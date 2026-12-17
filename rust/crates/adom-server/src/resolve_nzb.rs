@@ -30,7 +30,9 @@ const NZBF_TTL_MS: i64 = 5 * 60_000;
 /// adaptador não acha → `NeedNzb` → cria de novo).
 const NZBDL_TTL_SECS: i64 = 3 * 24 * 3600;
 
-static NZB_FILE_MEMO: OnceLock<Mutex<HashMap<String, (Vec<u8>, i64)>>> = OnceLock::new();
+type NzbFileMemo = Mutex<HashMap<String, (Vec<u8>, i64)>>;
+
+static NZB_FILE_MEMO: OnceLock<NzbFileMemo> = OnceLock::new();
 static NZB_DL_MEMO: OnceLock<Mutex<HashMap<String, (String, i64)>>> = OnceLock::new();
 /// Store das listas (`streams.db`), posto no boot do gateway.
 static STREAMS: OnceLock<Arc<StreamsStore>> = OnceLock::new();
@@ -388,7 +390,7 @@ fn debrid_error_response(err: DebridError) -> Response<Body> {
         DebridError::NoVideo(_) | DebridError::EpisodePick { .. } => StatusCode::NOT_FOUND,
         _ => StatusCode::BAD_GATEWAY,
     };
-    text_res(status, &err.message())
+    text_res(status, err.message())
 }
 
 fn text_res(status: StatusCode, body: &str) -> Response<Body> {

@@ -75,13 +75,13 @@ pub mod play;
 /// Prova de áudio no play (`assertDubbedFiles`) compartilhada pelos adaptadores.
 pub mod play_audit;
 pub mod premiumize;
-/// Play Usenet (NZB) no Premiumize.
-pub mod premiumize_usenet;
 /// Lista de arquivos (`fsz`) dos itens em cache pedidos pelo build.
 pub(crate) mod premiumize_files;
 /// Varredura de transferências mortas ou paradas do Premiumize (porte de
 /// `sweepDead`): decisão pura; a rota e a memória de paradas moram em `api`.
 pub mod premiumize_sweep;
+/// Play Usenet (NZB) no Premiumize.
+pub mod premiumize_usenet;
 pub mod realdebrid;
 /// Primitivos RD de autofetch; requer NativeKv compartilhado antes de ligar rede.
 pub mod realdebrid_autofetch;

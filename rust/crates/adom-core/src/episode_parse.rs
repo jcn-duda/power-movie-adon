@@ -223,7 +223,9 @@ pub(crate) fn parse_title_season_episode_prepared(t: &str, raw_c: &str) -> Parse
     // virava pack da T1 e aparecia em todo episódio (medido em 2026-12-15).
     // Exige o ponto: "Capítulo 120" de novela é outra notação (passo 5).
     for c in all(
-        re!(r"(?<![A-Z0-9])CAP\.[__SP__]*([0-9]{3,4})(?:[__SP__]*[_-][__SP__]*([0-9]{3,4}))?(?![0-9])"),
+        re!(
+            r"(?<![A-Z0-9])CAP\.[__SP__]*([0-9]{3,4})(?:[__SP__]*[_-][__SP__]*([0-9]{3,4}))?(?![0-9])"
+        ),
         raw_c,
     ) {
         let lo = num(c.g(1));

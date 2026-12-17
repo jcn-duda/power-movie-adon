@@ -32,11 +32,12 @@ pub fn try_native_collectors_with_bludv_store(
     try_native_collectors_split(raw_store).0
 }
 
+/// Coletores gerais + coletor Usenet separado para a via instantânea.
+pub type SplitCollectors = (Vec<Arc<dyn Collector>>, Option<Arc<dyn Collector>>);
+
 /// Mesma lista, mais o coletor Usenet à parte (o MESMO `Arc` que está na
 /// lista): a via instantânea o consulta sozinho antes de responder.
-pub fn try_native_collectors_split(
-    raw_store: Option<Arc<dyn RawStore>>,
-) -> (Vec<Arc<dyn Collector>>, Option<Arc<dyn Collector>>) {
+pub fn try_native_collectors_split(raw_store: Option<Arc<dyn RawStore>>) -> SplitCollectors {
     let mut native: Vec<Arc<dyn Collector>> = Vec::new();
     if let Some(collector) = try_jackett_collector_from_env() {
         native.push(Arc::new(collector));

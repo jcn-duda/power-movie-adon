@@ -29,7 +29,10 @@ pub fn extract_nzb_guid(raw: &str) -> Option<String> {
 }
 
 pub fn is_valid_nzb_guid(guid: &str) -> bool {
-    (8..=64).contains(&guid.len()) && guid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    (8..=64).contains(&guid.len())
+        && guid
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 pub fn parse_newznab_json(bytes: &[u8]) -> Result<Vec<NzbgeekRawItem>, String> {
@@ -57,7 +60,9 @@ fn map_item(item: &Value) -> Option<NzbgeekRawItem> {
         return None;
     }
     // NZBGeek às vezes devolve `&amp;amp;` no JSON; duas passadas limpam.
-    let title = decode_entities(&decode_entities(raw_title)).trim().to_string();
+    let title = decode_entities(&decode_entities(raw_title))
+        .trim()
+        .to_string();
     let raw_guid = match item.get("guid") {
         Some(Value::String(s)) => s.as_str(),
         Some(Value::Object(map)) => map.get("#text").and_then(Value::as_str).unwrap_or(""),
@@ -95,7 +100,11 @@ fn extract_size(item: &Value) -> Option<f64> {
 fn parse_f64(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) => n.as_f64().filter(|x| x.is_finite() && *x > 0.0),
-        Value::String(s) => s.trim().parse::<f64>().ok().filter(|x| x.is_finite() && *x > 0.0),
+        Value::String(s) => s
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|x| x.is_finite() && *x > 0.0),
         _ => None,
     }
 }
@@ -119,7 +128,9 @@ mod tests {
     #[test]
     fn extrai_guid_de_url_e_de_hex() {
         assert_eq!(
-            extract_nzb_guid("https://nzbgeek.info/geekseek.php?guid=A08d5e832204d168af67d033ae7e2236"),
+            extract_nzb_guid(
+                "https://nzbgeek.info/geekseek.php?guid=A08d5e832204d168af67d033ae7e2236"
+            ),
             Some("a08d5e832204d168af67d033ae7e2236".to_string())
         );
         assert_eq!(
