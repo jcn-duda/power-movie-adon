@@ -15,7 +15,7 @@
 
 use adom_core::{
     audio_from_title, default_magnet, explicit_pt_audio, parse_title_season_episode,
-    quality_from_title, sanitize_magnet, source_from_title, UNKNOWN_QUALITY,
+    quality_from_title, sanitize_magnet, scene_dual_anime, source_from_title, UNKNOWN_QUALITY,
 };
 use adom_search::RawItem;
 
@@ -59,11 +59,15 @@ fn seeders_of(item: &RawItem) -> Option<i64> {
 }
 
 /// `classifiedDubbed`: "dublado" pela PROMESSA do título — em site BR o rótulo
-/// de áudio (Dublado/Dual/Nacional); fora deles só PT explícito (DUAL de cena
-/// gringa não é dublagem).
+/// de áudio (Dublado/Dual/Nacional), exceto "Dual" de anime de cena JA/EN
+/// (`Dual-Audio` + `Multi-Subs` sem sinal PT); fora deles só PT explícito.
 pub(super) fn classified_dubbed(title: &str, is_br: bool) -> bool {
     if is_br {
-        matches!(audio_from_title(title), "Dublado" | "Dual" | "Nacional")
+        match audio_from_title(title) {
+            "Dublado" | "Nacional" => true,
+            "Dual" => !scene_dual_anime(title),
+            _ => false,
+        }
     } else {
         explicit_pt_audio(title)
     }
@@ -316,5 +320,39 @@ pub(super) fn merge_source(prev: SourceRow, next: &SourceRow) -> SourceRow {
             prev.tracker
         },
         seeders_last: next.seeders_last.or(prev.seeders_last),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classified_dubbed_barra_dual_de_anime_de_cena_mesmo_em_site_br() {
+        let varyg = "JUJUTSU KAISEN S03E01 1080p CR WEB-DL DUAL AAC2.0 H 264 -VARYG (Dual-Audio, Multi-Subs)";
+        let toonshub =
+            "[ToonsHub] DARK MOON S01E02 1080p CR WEB-DL DUAL AAC2.0 (Dual-Audio, Multi-Subs)";
+        assert!(!classified_dubbed(varyg, true));
+        assert!(!classified_dubbed(toonshub, true));
+
+        let item = RawItem {
+            info_hash: Some("a".repeat(40)),
+            title: Some(varyg.into()),
+            is_br: true,
+            ..RawItem::default()
+        };
+        let row = capture_row(&item, "mico").expect("row");
+        assert_eq!(row.is_br, 1, "is_br não muda: o site listou");
+        assert_eq!(row.dubbed, 0);
+
+        // BluDV DUAL legítimo e MULTi da CR continuam dublados em site BR.
+        assert!(classified_dubbed(
+            "Coração.Selvagem.2026.WEB-DL.1080p.x264.DUAL.5.1-STARCKFILMES",
+            true
+        ));
+        assert!(classified_dubbed(
+            "JUJUTSU KAISEN S03E01 1080p CR WEB-DL MULTi AAC2.0 -VARYG (Multi-Audio, Multi-Subs)",
+            true
+        ));
     }
 }

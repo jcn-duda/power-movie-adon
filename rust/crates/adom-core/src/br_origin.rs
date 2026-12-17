@@ -155,3 +155,86 @@ pub fn br_origin_mark(title: &str) -> bool {
 pub(crate) fn br_origin_mark_canon(t: &str, has_pt_signs: bool) -> bool {
     br_site_marks_re().is_match(t) || filmes_word_re().is_match(t) || has_pt_signs
 }
+
+fn scene_dual_audio_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    compile(&RE, "(?-u:\\b)DUAL[-_ ]+AUDIO(?-u:\\b)")
+}
+
+fn scene_multi_subs_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    compile(&RE, "(?-u:\\b)MULTI[-_ ]+SUBS?(?-u:\\b)")
+}
+
+fn scene_multi_audio_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    compile(&RE, "(?-u:\\b)MULTI(?:[-_ ]*AUDIO)?(?-u:\\b)")
+}
+
+// Preposições/artigos PT excluindo `DE`/`NO`/`NA` soltos, que colidem com as
+// partículas romaji japonesas (`Kuro no Tsuki - Tsuki no Saidan`, `JoJo no
+// Kimyou na Bouken`, `Nazotoki wa Dinner no Ato de`) nos títulos da CR/Nyaa.
+fn pt_stop_non_romaji_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    compile(
+        &RE,
+        "(?-u:\\b)(DAS?|DOS?|N[AO]S|UMAS?|PARA|COM|ENTRE|SOBRE|ATR[AÁ]S)(?-u:\\b)",
+    )
+}
+
+/// Anime de cena JA+EN republicado com a anotação inglesa de faixas
+/// (`Dual-Audio`/`Dual Audio` + `Multi-Subs`/`Multi Subs`) e sem sinal de
+/// português. `MULTi`/`Multi-Audio` fica de fora (inclusive `Multi-Audio /
+/// Dual-Audio`): release da CR com várias faixas pode trazer pt-BR de verdade.
+pub fn scene_dual_anime(title: &str) -> bool {
+    let t = js_canon(title);
+    if !scene_dual_audio_re().is_match(&t) || !scene_multi_subs_re().is_match(&t) {
+        return false;
+    }
+    let without_subs = scene_multi_subs_re().replace_all(&t, " ");
+    if scene_multi_audio_re().is_match(&without_subs) {
+        return false;
+    }
+    let pt_signs = accent_re().is_match(&t)
+        || pt_vocab_re().is_match(&t)
+        || pt_stop_non_romaji_re().find_iter(&t).count() >= 2
+        || br_site_marks_re().is_match(&t)
+        || filmes_word_re().is_match(&t);
+    !pt_signs && !crate::pt_audio_guards::explicit_pt_audio(title)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scene_dual_anime;
+
+    #[test]
+    fn scene_dual_anime_detecta_ja_en_mesmo_com_romaji_e_poupa_pt_e_multi() {
+        assert!(scene_dual_anime(
+            "JUJUTSU KAISEN S03E01 1080p CR WEB-DL DUAL AAC2.0 H 264 -VARYG (Dual-Audio, Multi-Subs)"
+        ));
+        // Romaji com partículas `no`/`na`/`de` (DARK MOON, JoJo, Dinner Table Detective):
+        assert!(scene_dual_anime(
+            "DARK MOON THE BLOOD ALTAR S01E11 1080p CR WEB-DL DUAL AAC2.0 H 264-VARYG (DARK MOON: Kuro no Tsuki - Tsuki no Saidan, Dual-Audio, Multi-Subs)"
+        ));
+        assert!(scene_dual_anime(
+            "[ToonsHub] JoJos Bizarre Adventure S06E01 1080p NF WEB-DL DUAL AAC2.0 H.264 (Steel Ball Run: JoJo no Kimyou na Bouken, Dual-Audio, Multi-Subs)"
+        ));
+        assert!(scene_dual_anime(
+            "The Dinner Table Detective S01E03 1080p AMZN WEB-DL DDP2.0 H 264-VARYG (Nazotoki wa Dinner no Ato de, Dual-Audio, Multi-Subs)"
+        ));
+        // MULTi / Multi-Audio pode trazer faixa pt-BR (mesmo junto com `/ Dual-Audio`): fica fora.
+        assert!(!scene_dual_anime(
+            "JUJUTSU KAISEN S03E01 1080p CR WEB-DL MULTi AAC2.0 H 264 -VARYG (Multi-Audio, Multi-Subs)"
+        ));
+        assert!(!scene_dual_anime(
+            "JoJos Bizarre Adventure (2012) S06E01 1080p NF WEB-DL MULTi AAC2.0 AV1 (Multi-Audio / Dual-Audio, Multi-Subs) [Trix]"
+        ));
+        // BluDV DUAL legítimo e título com sinal/marca PT ficam fora.
+        assert!(!scene_dual_anime(
+            "Coração.Selvagem.2026.WEB-DL.1080p.x264.DUAL.5.1-STARCKFILMES"
+        ));
+        assert!(!scene_dual_anime(
+            "Anime S01E01 1080p PT-BR (Dual-Audio, Multi-Subs)"
+        ));
+    }
+}

@@ -25,6 +25,7 @@ fn bank_br_dub_eligible(magnet: &adom_core::InstantMagnet) -> bool {
         && magnet.dubbed
         && !magnet.lied
         && adom_core::audio_from_title(&magnet.title) != "Legendado"
+        && !adom_core::scene_dual_anime(&magnet.title)
 }
 
 fn work_target(season: Option<i64>, episode: Option<i64>) -> WorkTarget {

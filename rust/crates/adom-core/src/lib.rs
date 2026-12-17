@@ -111,7 +111,7 @@ pub use br_gap::{
     has_br_evidence, probe_found_viable, should_br_gap, BrGapRelease, BrProbeRelease, BrTransition,
     BR_GAP_TARGET_QUALITY,
 };
-pub use br_origin::{br_origin_mark, has_pt_signs};
+pub use br_origin::{br_origin_mark, has_pt_signs, scene_dual_anime};
 pub use br_pool_selection::picks::{
     br_listable_dub_pool, cached_br_dubbed_target_qualities, can_auto_fetch_br, filter_known_cache,
     has_cached_any_dubbed, has_cached_br_dubbed, hash_set, pick_any_dubbed_candidates,

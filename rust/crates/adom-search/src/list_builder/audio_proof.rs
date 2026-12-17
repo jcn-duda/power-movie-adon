@@ -10,7 +10,7 @@
 use adom_core::{
     audio_from_title, dn_contradicts_dub_claim, en_scene_mirror_title, explicit_pt_audio,
     foreign_lang_named_for_bucket, looks_pt_br, pt_title_dual_marks, russian_dub_dn,
-    PtTitleDualItem, PtTitleDualTitles,
+    scene_dual_anime, PtTitleDualItem, PtTitleDualTitles,
 };
 
 use crate::raw_item::RawItem;
@@ -68,6 +68,9 @@ pub fn origin_is_br(item: &RawItem, title: &str, audit: &AudioAudit) -> bool {
     // `bank_br_dub`: o acervo viu este hash num post BR dublado; o veto de
     // espelho de cena EN abaixo vale igual.
     if !item.is_br && !item.bank_br_dub {
+        return false;
+    }
+    if !proven_pt && scene_dual_anime(title) {
         return false;
     }
     let pt: Vec<&str> = audit.pt_markers.iter().map(String::as_str).collect();
@@ -163,7 +166,7 @@ pub fn audio_proof(item: &RawItem, title: &str, is_br: bool, audit: &AudioAudit)
     let title_claim = if item.br_origin_only {
         false
     } else if is_br {
-        is_dub_label(title_audio)
+        is_dub_label(title_audio) && !(title_audio == "Dual" && scene_dual_anime(title))
     } else {
         explicit_pt_audio(title)
     };
@@ -222,6 +225,9 @@ pub fn audio_proof(item: &RawItem, title: &str, is_br: bool, audit: &AudioAudit)
     }
 }
 
+#[cfg(test)]
+#[path = "audio_proof_scene_tests.rs"]
+mod audio_proof_scene_tests;
 #[cfg(test)]
 #[path = "audio_proof_tests.rs"]
 mod audio_proof_tests;

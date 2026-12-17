@@ -305,6 +305,14 @@ pub(crate) fn spawn_boot_backfill() {
             }
             Err(err) => eprintln!("[magnetbank] reparo do falso dublado falhou: {err}"),
         }
+        // Reparo v2 (2026-12-17): >2 bandeiras do Torrentio + Dual-Audio/Multi-Subs em site BR.
+        match MagnetBankStore::from_env().and_then(|store| store.repair_false_dub_v2_once()) {
+            Ok(0) => {}
+            Ok(n) => {
+                eprintln!("[magnetbank] falso dublado v2: {n} magnet(s) perderam o dubbed")
+            }
+            Err(err) => eprintln!("[magnetbank] reparo do falso dublado v2 falhou: {err}"),
+        }
     });
 }
 
