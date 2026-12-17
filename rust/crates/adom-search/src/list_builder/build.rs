@@ -390,26 +390,7 @@ pub fn build_stream_list(
         .filter(|stream| !stream.notice)
         .filter_map(|stream| stream.info_hash.as_deref())
         .any(|hash| fallback_hashes.contains(hash));
-    let mut nzb_built = super::nzb_lane::build_nzb_streams(&nzb_raw, ctx, opts, display);
-    if !nzb_built.is_empty() {
-        // ⚡ do Usenet = já baixado na conta. Pronto sobe dentro da faixa:
-        // é o único que toca na hora; os outros esperam minutos.
-        let guids: Vec<String> = nzb_built.iter().filter_map(|s| s.nzb_id.clone()).collect();
-        let ready = debrid.nzb_ready(&guids);
-        for stream in &mut nzb_built {
-            stream.cached = stream
-                .nzb_id
-                .as_deref()
-                .is_some_and(|g| ready.contains(&g.to_ascii_lowercase()));
-        }
-        nzb_built.sort_by_key(|s| !s.cached);
-    }
-    if !nzb_built.is_empty() {
-        if built.len() == 1 && built[0].notice {
-            built.clear();
-        }
-        built.extend(nzb_built);
-    }
+    super::nzb_lane::merge_nzb_streams(&mut built, &nzb_raw, ctx, opts, display, debrid);
     out.streams = built;
     out.work_hint = work_hint;
     out

@@ -12,7 +12,7 @@ use crate::raw_item::RawItem;
 
 use super::helpers::to_stream_item;
 use super::stream_map::map_stream;
-use super::types::{BuildContext, BuildOptions, BuiltStream};
+use super::types::{BuildContext, BuildOptions, BuiltStream, DebridCheck};
 
 pub(super) fn build_nzb_streams(
     nzb_raw: &[RawItem],
@@ -167,6 +167,35 @@ pub(super) fn build_nzb_streams(
             })
         })
         .collect()
+}
+
+pub(super) fn merge_nzb_streams(
+    built: &mut Vec<BuiltStream>,
+    nzb_raw: &[RawItem],
+    ctx: &BuildContext,
+    opts: &BuildOptions,
+    display: &StreamDisplayConfig,
+    debrid: &mut dyn DebridCheck,
+) {
+    let mut nzb_built = build_nzb_streams(nzb_raw, ctx, opts, display);
+    if nzb_built.is_empty() {
+        return;
+    }
+    // ⚡ do Usenet = já baixado na conta. Pronto sobe dentro da faixa:
+    // é o único que toca na hora; os outros esperam minutos.
+    let guids: Vec<String> = nzb_built.iter().filter_map(|s| s.nzb_id.clone()).collect();
+    let ready = debrid.nzb_ready(&guids);
+    for stream in &mut nzb_built {
+        stream.cached = stream
+            .nzb_id
+            .as_deref()
+            .is_some_and(|g| ready.contains(&g.to_ascii_lowercase()));
+    }
+    nzb_built.sort_by_key(|s| !s.cached);
+    if built.len() == 1 && built[0].notice {
+        built.clear();
+    }
+    built.extend(nzb_built);
 }
 
 #[cfg(test)]

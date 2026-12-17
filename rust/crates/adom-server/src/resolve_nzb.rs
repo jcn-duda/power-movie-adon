@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use adom_core::PlayHint;
 use adom_debrid::premiumize::Premiumize;
@@ -18,7 +18,7 @@ use adom_search::{resolve_nzb_from, verify_resolve_nzb, ResolveVerify};
 use adom_sources::{is_valid_nzb_guid, NzbgeekClient};
 use adom_store::StreamsStore;
 use axum::{body::Body, response::IntoResponse};
-use http::header::{CONTENT_TYPE, LOCATION};
+use http::header::LOCATION;
 use http::{HeaderValue, Method, Response, StatusCode};
 
 use crate::resolve_hint::{ep_parts, hint_imdb, parse_hint_json};
@@ -348,65 +348,11 @@ fn remember_local(key: &str, val: &str, now: i64) {
     }
 }
 
-/// Uma linha por play: sem ela não dava para saber se o clique criou o
-/// download. Só o prefixo do guid e o tipo — nunca chave, URL ou mensagem do
-/// upstream (que pode carregar a chave).
-fn log_outcome(
-    guid: &str,
-    service: &str,
-    remembered: bool,
-    outcome: &Result<NzbPlayOutcome, DebridError>,
-) {
-    eprintln!(
-        "[nzb] play {} {service} {}{}",
-        &guid[..guid.len().min(8)],
-        outcome_label(outcome),
-        if remembered {
-            " (download lembrado)"
-        } else {
-            ""
-        }
-    );
-}
-
-fn outcome_label(outcome: &Result<NzbPlayOutcome, DebridError>) -> &'static str {
-    match outcome {
-        Ok(NzbPlayOutcome::Ready { .. }) => "pronto",
-        Ok(NzbPlayOutcome::Pending { .. }) => "baixando",
-        Ok(NzbPlayOutcome::NeedNzb) => "sem-download",
-        Err(DebridError::Quota(_)) => "erro=quota",
-        Err(DebridError::Auth(_)) => "erro=auth",
-        Err(DebridError::RateLimit { .. }) => "erro=rate-limit",
-        Err(DebridError::NoVideo(_) | DebridError::EpisodePick { .. }) => "erro=sem-video",
-        Err(_) => "erro",
-    }
-}
-
-fn debrid_error_response(err: DebridError) -> Response<Body> {
-    let status = match &err {
-        DebridError::Quota(_) => StatusCode::PAYMENT_REQUIRED,
-        DebridError::Auth(_) => StatusCode::FORBIDDEN,
-        DebridError::RateLimit { .. } => StatusCode::TOO_MANY_REQUESTS,
-        DebridError::NoVideo(_) | DebridError::EpisodePick { .. } => StatusCode::NOT_FOUND,
-        _ => StatusCode::BAD_GATEWAY,
-    };
-    text_res(status, err.message())
-}
-
-fn text_res(status: StatusCode, body: &str) -> Response<Body> {
-    (
-        status,
-        [(CONTENT_TYPE, "text/plain; charset=utf-8")],
-        body.to_string(),
-    )
-        .into_response()
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64)
-}
+#[path = "resolve_nzb_http.rs"]
+mod resolve_nzb_http;
+#[cfg(test)]
+use resolve_nzb_http::outcome_label;
+use resolve_nzb_http::{debrid_error_response, log_outcome, now_ms, text_res};
 
 #[cfg(test)]
 #[path = "resolve_nzb_tests.rs"]
