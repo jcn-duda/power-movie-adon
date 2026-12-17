@@ -354,3 +354,45 @@ fn reparo_do_vaca_roda_uma_vez_e_so_no_site() {
     assert_eq!(store.repair_vaca_no_torrent_once().expect("repete"), 0);
     assert_eq!(ler("vacatorrent", "/a").0, "no-torrent");
 }
+
+#[test]
+fn repair_vaca_no_torrent_v2_so_reabre_janela_03_a_05_nov() {
+    let (store, _dir) = temp_store();
+    let nov02 = 1_793_577_600_000_i64; // 2026-11-02T00:00:00Z (fora)
+    let nov04 = 1_793_750_400_000_i64; // 2026-11-04T00:00:00Z (dentro)
+    let nov06 = 1_793_940_000_000_i64; // 2026-11-06T04:40:00Z (fora)
+    for (site, key, status, checked_at) in [
+        ("vacatorrent", "/antes", "no-torrent", nov02),
+        ("vacatorrent", "/alvo", "no-torrent", nov04),
+        ("vacatorrent", "/depois", "no-torrent", nov06),
+        ("vacatorrent", "/done", "done", nov04),
+        ("nerdfilmes", "/outro", "no-torrent", nov04),
+    ] {
+        store.upsert_urls(site, &[sample_url(key)]).expect("upsert");
+        store
+            .conn()
+            .execute(
+                "UPDATE crawl_url SET status=?1, tries=2, next_at=9, checked_at=?2 WHERE site=?3 AND url_key=?4",
+                rusqlite::params![status, checked_at, site, key],
+            )
+            .expect("status");
+    }
+    assert_eq!(store.repair_vaca_no_torrent_v2_once().expect("v2"), 1);
+    let status_of = |site: &str, key: &str| -> String {
+        store
+            .conn()
+            .query_row(
+                "SELECT status FROM crawl_url WHERE site=?1 AND url_key=?2",
+                [site, key],
+                |r| r.get(0),
+            )
+            .expect("linha")
+    };
+    assert_eq!(status_of("vacatorrent", "/alvo"), "pending");
+    assert_eq!(status_of("vacatorrent", "/antes"), "no-torrent");
+    assert_eq!(status_of("vacatorrent", "/depois"), "no-torrent");
+    assert_eq!(status_of("vacatorrent", "/done"), "done");
+    assert_eq!(status_of("nerdfilmes", "/outro"), "no-torrent");
+    // Segunda execução não repete.
+    assert_eq!(store.repair_vaca_no_torrent_v2_once().expect("v2-2"), 0);
+}

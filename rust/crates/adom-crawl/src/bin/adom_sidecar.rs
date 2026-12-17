@@ -135,22 +135,19 @@ async fn main() {
         process::exit(1);
     }
 
-    // Reparos únicos de boot (régua em `reparo`):
-    // - Vaca: no-torrent antigas de volta à fila;
-    // - 429: o motor antigo debitou `tries` em Retry-After e ~471 páginas
-    //   ficaram a uma re-429 de virar `error` terminal;
-    // - Mico presas: fantasmas `done/releases=0` (conclusão falsa do motor
-    //   antigo) e `partial` legado que o take_next nunca serve;
-    // - Mico truncadas: séries em erro após um passe, com progresso preservado;
-    // - BLUDV: portões expirados persistentes (tries>=10, veredito "expirado"),
-    //   TTL ~30 dias, que a fila antiga nunca drenaria a tempo;
-    // - legado: fantasmas done/releases=0 e erros terminais retentáveis
-    //   (whitelist medida em 2026-11-15).
-    let vaca = store.repair_vaca_no_torrent_once();
-    reparo(vaca, "vacatorrent", "página(s) no-torrent de volta à fila");
-    let http429 = store.repair_http429_once();
+    // Reparos únicos de boot (detalhes em `store::admin_ops`; 2ª rodada é no-op).
     reparo(
-        http429,
+        store.repair_vaca_no_torrent_once(),
+        "vacatorrent",
+        "página(s) no-torrent de volta à fila",
+    );
+    reparo(
+        store.repair_vaca_no_torrent_v2_once(),
+        "vacatorrent",
+        "página(s) no-torrent (03-05/11) de volta à fila",
+    );
+    reparo(
+        store.repair_http429_once(),
         "http429",
         "página(s) com tries de adiamento zeradas",
     );

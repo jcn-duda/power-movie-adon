@@ -120,6 +120,29 @@ impl CrawlStore {
         Ok(report.requeued)
     }
 
+    /// Reparo v2 do Vaca: o v1 rodou em 02/11 antes da leva ruim de 03–05/11
+    /// (~9.129 filmes marcados `no-torrent` que nunca foram relidos). Devolve
+    /// à fila apenas `no-torrent` com `checked_at` entre 2026-11-03 00:00Z e
+    /// 2026-11-06 03:00Z (cobre 03–05/11 em UTC e BRT sem tocar 06/11+).
+    pub fn repair_vaca_no_torrent_v2_once(&self) -> Result<u32, StoreError> {
+        const SITE: &str = "vacatorrent";
+        const MARK: &str = "repair:no-torrent-botoes-v2";
+        const FROM_MS: i64 = 1_793_664_000_000; // 2026-11-03T00:00:00Z
+        const TO_MS: i64 = 1_793_934_000_000; // 2026-11-06T03:00:00Z
+        if self.get_state(SITE, MARK)?.is_some() {
+            return Ok(0);
+        }
+        let affected = self.conn().execute(
+            "UPDATE crawl_url SET status = 'pending', tries = 0, next_at = 0, \
+             error = '', progress = '' \
+             WHERE site = ?1 AND status = 'no-torrent' \
+             AND checked_at >= ?2 AND checked_at < ?3",
+            params![SITE, FROM_MS, TO_MS],
+        )? as u32;
+        self.set_state(SITE, MARK, &affected.to_string())?;
+        Ok(affected)
+    }
+
     /// Reparo ÚNICO das filas presas do Mico (dois danos conhecidos):
     /// - fantasma `done/releases=0`: o motor antigo concluía a série com todos
     ///   os passes vazios como `done` — conclusão falsa. Reset COMPLETO (mesma
