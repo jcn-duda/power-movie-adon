@@ -13,6 +13,20 @@ use serde_json::Value;
 use crate::magnet_bank::{MagnetBankStore, WorkCtx};
 use adom_index::{IndexedRelease, RecordOptions, ReleaseIndexStore};
 
+/// O acervo pode passar a herança do BR dublado ao item vivo de mesmo hash?
+///
+/// `is_br`/`dubbed` sobem por OR entre os posts que viram o hash, então um
+/// post BR que chamou de "DUAL" o pack de anime JA/EN (VARYG, Jujutsu Kaisen
+/// S03, 2026-12-17) deixava `dubbed=1` mesmo com o título gravado dizendo
+/// LEGENDADO. O título gravado contradizendo a dublagem anula a herança: sem
+/// isso o NyaaSi JA/EN saía "BR" e entrava no pool BR do Chupim.
+fn bank_br_dub_eligible(magnet: &adom_core::InstantMagnet) -> bool {
+    magnet.is_br
+        && magnet.dubbed
+        && !magnet.lied
+        && adom_core::audio_from_title(&magnet.title) != "Legendado"
+}
+
 fn work_target(season: Option<i64>, episode: Option<i64>) -> WorkTarget {
     WorkTarget { season, episode }
 }
@@ -162,7 +176,7 @@ impl MagnetBankSource for MagnetBankStore {
         MagnetBankStore::list_magnets_many(self, hashes)
             .unwrap_or_default()
             .into_values()
-            .filter(|magnet| magnet.is_br && magnet.dubbed && !magnet.lied)
+            .filter(bank_br_dub_eligible)
             .map(|magnet| magnet.hash.to_lowercase())
             .collect()
     }
@@ -319,5 +333,33 @@ mod tests {
         assert!(index
             .missing_hashes("tt0078087", None, None, &hashes, NOW)
             .is_empty());
+    }
+
+    #[test]
+    fn heranca_br_dub_cai_quando_o_titulo_gravado_diz_legendado() {
+        let magnet = |title: &str| adom_core::InstantMagnet {
+            hash: HASH.into(),
+            uri: String::new(),
+            title: title.into(),
+            size: 0,
+            is_br: true,
+            dubbed: true,
+            quality: "1080p".into(),
+            seeders_max: 0,
+            seeders_last: 0,
+            last_seen: 0,
+            lied: false,
+        };
+        // Vaca regravou o pack VARYG JA/EN como legendado; o `dubbed=1` veio
+        // de outro post do mesmo hash (OR) e não pode virar "BR" no NyaaSi.
+        assert!(!super::bank_br_dub_eligible(&magnet(
+            "Jujutsu Kaisen (2020) S03E01 [1080p WEB-DL LEGENDADO 17.80 GB]"
+        )));
+        assert!(super::bank_br_dub_eligible(&magnet(
+            "Jujutsu Kaisen 3ª Temporada E03 [1080p DUBLADO]"
+        )));
+        let mut lied = magnet("Chico Xavier [1080p BLU-RAY DUBLADO]");
+        lied.lied = true;
+        assert!(!super::bank_br_dub_eligible(&lied));
     }
 }

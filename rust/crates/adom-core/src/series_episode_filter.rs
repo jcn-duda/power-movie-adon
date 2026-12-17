@@ -142,7 +142,11 @@ pub fn filter_series_episode(
             rejected.push((i as u32, SeriesEpisodeRejectReason::PreAir));
             continue;
         }
-        if !matches_episode(title, Some(season), Some(episode)) {
+        // "Jujutsu Kaisen 0 (2021)": dígito de obra, não temporada (o filme
+        // entrava no S3E3 como pack BR sem marcador, 2026-12-17).
+        if !matches_episode(title, Some(season), Some(episode))
+            || crate::release_filters::series_release_numbers_other_work(title, names, season)
+        {
             rejected.push((i as u32, SeriesEpisodeRejectReason::Episode));
             continue;
         }

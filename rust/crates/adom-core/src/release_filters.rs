@@ -41,6 +41,7 @@ use crate::short_name_tail_contradicts;
 use crate::title_tokens;
 use crate::ShortNameIdentity;
 use crate::{pre_home_release_contradicts, pre_home_unsourced_contradicts};
+pub(crate) use series_markers::series_release_numbers_other_work;
 use series_markers::{movie_carries_series_marker, series_release_looks_like_movie};
 
 /// Campos de `RawItem` que a relevância lê. `title_pascal` é o `Title`.
@@ -302,7 +303,7 @@ impl<'a> Decider<'a> {
         }
 
         // Série: espelho do veto acima, release de FILME homônimo.
-        if q.is_series && q.season.is_some() && series_release_looks_like_movie(title, dn, q.year) {
+        if q.is_series && series_release_looks_like_movie(title, dn, q.year, q.names, q.season) {
             return Some(RelevanceRejectReason::SeriesIsMovie);
         }
 

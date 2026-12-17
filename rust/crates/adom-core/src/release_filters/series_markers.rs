@@ -15,6 +15,7 @@ use regex::Regex;
 
 use crate::matching_decisions::first_year_in;
 use crate::matching_vocabulary::JS_SPACE;
+use crate::title_normalization::normalize_title;
 use crate::{parse_title_season_episode, ParsedSeasonEpisode};
 
 /// `\b` do JS antes/depois de um caractere de palavra ASCII.
@@ -146,7 +147,21 @@ pub(super) fn movie_carries_series_marker(display: &str, names: &[String]) -> bo
 /// único ano depois da estreia (+1) é filme homônimo. Conservador: sem ano,
 /// com o ano da estreia ou com faixa de anos a release fica. `dn` é o
 /// `magnetDisplayName` do item. Devolve `true` para REJEITAR.
-pub(super) fn series_release_looks_like_movie(title: &str, dn: &str, year: &str) -> bool {
+/// Sem temporada pedida não condena; o dígito de obra
+/// ([`series_release_numbers_other_work`]) vale para o mesmo motivo.
+pub(super) fn series_release_looks_like_movie(
+    title: &str,
+    dn: &str,
+    year: &str,
+    names: &[String],
+    season: Option<i64>,
+) -> bool {
+    let Some(season) = season else {
+        return false;
+    };
+    if series_release_numbers_other_work(title, names, season) {
+        return true;
+    }
     if series_release_is_movie_collection(title, dn) {
         return true;
     }
@@ -200,4 +215,88 @@ fn series_release_is_movie_collection(title: &str, dn: &str) -> bool {
     }
     let parsed = parse_title_season_episode(&years_stripped(&display));
     !(has_season_marker(&parsed) || parsed.complete)
+}
+
+/// Release "<nome> <dígito> (<ano>)" sem marcador de série: o dígito colado ao
+/// nome e seguido do ano é numeração de OBRA (filme/sequela), não temporada —
+/// "Jujutsu Kaisen 0 (2021) [1080p WEB-DL DUBLADO]" é o filme e entrava em
+/// Jujutsu Kaisen S3E3 (BLUDV, 2026-12-17; 2021 cabe no "+1" da estreia de
+/// 2020, então o veto do ano único não pega). Só condena quando o dígito
+/// difere da temporada pedida: "Cobra Kai 6 (2024)" segue servindo a S6.
+/// Estreito de propósito: um dígito só (episódio absoluto de anime tem zero à
+/// esquerda e vem sem ano logo depois) e o ano tem que ser o token seguinte.
+/// Divergência proposital do TS do `esm`. O build filtra o título sem
+/// temporada: quem aplica de fato é o `filter_series_episode`.
+/// Devolve `true` para REJEITAR.
+pub(crate) fn series_release_numbers_other_work(
+    title: &str,
+    names: &[String],
+    season: i64,
+) -> bool {
+    if series_or_season_label_re()
+        .is_match(title)
+        .expect("regex de rótulo amplo executa")
+    {
+        return false;
+    }
+    let parsed = parse_title_season_episode(&years_stripped(&resolutions_stripped(title)));
+    if has_season_marker(&parsed) || parsed.complete {
+        return false;
+    }
+    let norm_title = normalize_title(title);
+    names.iter().any(|name| {
+        let norm_name = normalize_title(name);
+        if norm_name.is_empty() {
+            return false;
+        }
+        let Some(rest) = norm_title
+            .strip_prefix(norm_name.as_str())
+            .and_then(|rest| rest.strip_prefix(' '))
+        else {
+            return false;
+        };
+        let mut tokens = rest.split(' ');
+        let (Some(number), Some(year)) = (tokens.next(), tokens.next()) else {
+            return false;
+        };
+        let is_digit = number.len() == 1 && number.as_bytes()[0].is_ascii_digit();
+        let is_year = year.len() == 4
+            && year.bytes().all(|b| b.is_ascii_digit())
+            && (year.starts_with("19") || year.starts_with("20"));
+        is_digit && is_year && number.parse::<i64>().ok() != Some(season)
+    })
+}
+
+#[cfg(test)]
+mod numbered_work_tests {
+    use super::series_release_numbers_other_work as numbered;
+
+    #[test]
+    fn digito_igual_a_temporada_pedida_nao_condena() {
+        let names = ["Cobra Kai".to_string()];
+        let title = "Cobra Kai 6 (2024) [1080p WEB-DL DUBLADO]";
+        assert!(!numbered(title, &names, 6));
+        assert!(numbered(title, &names, 5));
+    }
+
+    #[test]
+    fn episodio_absoluto_e_marcador_nao_condenam() {
+        let names = ["Jujutsu Kaisen".to_string()];
+        assert!(!numbered(
+            "[SubsPlease] Jujutsu Kaisen - 51 (1080p)",
+            &names,
+            3
+        ));
+        assert!(!numbered(
+            "Jujutsu Kaisen 2 Temporada (2023) [DUBLADO]",
+            &names,
+            3
+        ));
+        assert!(!numbered("Jujutsu Kaisen (2020) S03E03 [1080p]", &names, 3));
+        assert!(numbered(
+            "Jujutsu Kaisen 0 (2021) [1080p WEB-DL DUBLADO]",
+            &names,
+            3
+        ));
+    }
 }
