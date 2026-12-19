@@ -141,3 +141,43 @@ fn test_fixture_redetorrent_dual_format() {
     // Ambas as leituras devem ser equivalentes
     assert_eq!(from_xml, from_html);
 }
+
+// RedeTorrent trocou o visualizador em 2026-12-19: o XSLT do Google XML
+// Sitemap Generator (th "Last modified (GMT)" + ISO com offset) não tem o
+// <td class="left"> do AIOSEO. Índice e sitemaps de obra usam este molde.
+#[test]
+fn test_fixture_redetorrent_google_viewer_index() {
+    let html = read_fixture("redetorrent/sitemap-index-google-viewer.html");
+    assert_eq!(sitemap_shape(&html), SitemapShape::Viewer);
+    assert!(is_google_sitemap_viewer_shape(&html));
+    let cfg = SitemapSiteConfig::redetorrent();
+    let locs = cfg.parse_sitemap_index_locs(&html, "https://redetorrent.xyz", |h| {
+        h == "redetorrent.xyz" || h == "www.redetorrent.xyz"
+    });
+    assert_eq!(
+        locs,
+        vec![
+            "https://www.redetorrent.xyz/movies-sitemap.xml".to_string(),
+            "https://www.redetorrent.xyz/movies-sitemap8.xml".to_string(),
+            "https://www.redetorrent.xyz/tvshows-sitemap.xml".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn test_fixture_redetorrent_google_viewer_work() {
+    let html = read_fixture("redetorrent/movies-sitemap-google-viewer.html");
+    assert_eq!(sitemap_shape(&html), SitemapShape::Viewer);
+    let rows = parse_sitemap_rows(&html);
+    assert_eq!(rows.len(), 3);
+    assert_eq!(
+        rows[0].loc,
+        "https://www.redetorrent.xyz/filmes/resgate-do-coracao-2019/"
+    );
+    assert_eq!(rows[0].lastmod, "2021-09-17T06:58:51+00:00");
+    assert_eq!(
+        rows[2].loc,
+        "https://www.redetorrent.xyz/filmes/um-lindo-dia-na-vizinhanca/"
+    );
+    assert_eq!(rows[2].lastmod, "2026-03-13T08:28:22+00:00");
+}

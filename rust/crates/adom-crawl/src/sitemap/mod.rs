@@ -18,8 +18,9 @@ pub use imdb_parsers::{
     is_imdb_widget_reference, parse_bludv_imdb_id, parse_imdb_id, parse_vaca_imdb_id,
 };
 pub use shape_guards::{
-    assert_sitemap_scope, is_vaca_sitemap_shape, is_xml_sitemap_shape, sitemap_failure_message,
-    sitemap_shape, strip_html_comments, without_html_comments,
+    assert_sitemap_scope, is_google_sitemap_viewer_shape, is_vaca_sitemap_shape,
+    is_xml_sitemap_shape, sitemap_failure_message, sitemap_shape, strip_html_comments,
+    without_html_comments,
 };
 pub use site_config::{
     is_season_slug, is_work_path, kind_from_slug, kind_from_slug_with_patterns, to_work_url,

@@ -112,8 +112,13 @@ pub fn parse_sitemap_rows(html: &str) -> Vec<SitemapEntry> {
     }
 
     let viewer_entries = crate::sitemap::viewer_parsers::parse_redetorrent_viewer_entries(html);
+    let google_entries = crate::sitemap::viewer_parsers::parse_google_xml_viewer_entries(html);
 
-    for entry in xml_entries.into_iter().chain(viewer_entries) {
+    for entry in xml_entries
+        .into_iter()
+        .chain(viewer_entries)
+        .chain(google_entries)
+    {
         if let Some(existing_lastmod) = by_url.get_mut(&entry.loc) {
             if entry.lastmod > *existing_lastmod {
                 *existing_lastmod = entry.lastmod;
@@ -154,7 +159,10 @@ pub fn parse_sitemap_index_locs_matching(
     is_detail_host: impl Fn(&str) -> bool,
     path_filter: impl Fn(&str) -> bool,
 ) -> Vec<String> {
-    let entries = parse_sitemap_entries(xml);
+    // Índice também pode chegar como tabela HTML do viewer (RedeTorrent); a
+    // leitura unificada cobre XML, AIOSEO e o XSLT do Google XML Sitemap
+    // Generator. O filtro de path/host abaixo continua sendo a cerca.
+    let entries = parse_sitemap_rows(xml);
     let base_url = Url::parse(base).ok();
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();

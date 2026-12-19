@@ -159,6 +159,44 @@ pub fn parse_redetorrent_viewer_entries(html: &str) -> Vec<SitemapEntry> {
     out
 }
 
+static GOOGLE_XML_VIEWER_ROW_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?is)<tr\b[^>]*>(.*?)</tr>").unwrap());
+static GOOGLE_XML_VIEWER_HREF_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']"#).unwrap());
+static GOOGLE_XML_VIEWER_LASTMOD_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))").unwrap()
+});
+
+/// Pares loc/lastmod do viewer HTML do `XML Sitemap Generator for Google`.
+///
+/// O XSLT desse plugin (medido no RedeTorrent em 2026-12-19) não usa mais o
+/// `<td class="left">` do AIOSEO: cada `<tr>` traz um `<a href>` na primeira
+/// célula e o último `lastmod` ISO-8601 (com offset) numa célula posterior.
+/// O índice usa o mesmo molde com duas células (`URL of sub-sitemap`).
+pub fn parse_google_xml_viewer_entries(html: &str) -> Vec<SitemapEntry> {
+    let mut out = Vec::new();
+    for row_cap in GOOGLE_XML_VIEWER_ROW_RE.captures_iter(html) {
+        let body = row_cap.get(1).map_or("", |m| m.as_str());
+        let Some(href) = GOOGLE_XML_VIEWER_HREF_RE
+            .captures(body)
+            .and_then(|c| c.get(1))
+            .map(|m| m.as_str())
+        else {
+            continue;
+        };
+        let loc = adom_core::decode_entities(href).trim().to_string();
+        if loc.is_empty() {
+            continue;
+        }
+        let lastmod = GOOGLE_XML_VIEWER_LASTMOD_RE
+            .captures(body)
+            .and_then(|c| c.get(1))
+            .map_or(String::new(), |m| m.as_str().to_string());
+        out.push(SitemapEntry { loc, lastmod });
+    }
+    out
+}
+
 fn cell_text(raw: &str) -> String {
     static TAG_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]+>").unwrap());
     let stripped = TAG_RE.replace_all(raw, " ");

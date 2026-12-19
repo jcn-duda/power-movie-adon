@@ -140,3 +140,6 @@ mod service_tests;
 #[cfg(test)]
 #[path = "../discovery_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "../redetorrent_viewer_tests.rs"]
+mod viewer_tests;

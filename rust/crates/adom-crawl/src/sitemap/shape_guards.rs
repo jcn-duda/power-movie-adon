@@ -52,12 +52,25 @@ static XML_SHAPE_SIMPLE_RE: LazyLock<Regex> =
 static VIEWER_SHAPE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?i)<td\b[^>]*\bclass="[^"]*\bleft\b"#).unwrap());
 
+/// Cabeçalho do XSLT do Google XML Sitemap Generator (viewer que o RedeTorrent
+/// passou a servir em 2026-12-19). O índice e o sitemap de obra usam o mesmo.
+static GOOGLE_VIEWER_SHAPE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)<th\b[^>]*>\s*Last modified \(GMT\)\s*</th>").unwrap());
+
+/// Viewer de tabela do Google XML Sitemap Generator — NÃO é XML.
+pub fn is_google_sitemap_viewer_shape(source: &str) -> bool {
+    GOOGLE_VIEWER_SHAPE_RE.is_match(&without_html_comments(source))
+}
+
 /// Em que formato o site respondeu este sitemap (`redetorrent-discovery.ts:142`).
 pub fn sitemap_shape(source: &str) -> SitemapShape {
     let text = without_html_comments(source);
     if is_xml_sitemap_shape(&text) || XML_SHAPE_SIMPLE_RE.is_match(&text) {
         SitemapShape::Xml
-    } else if VIEWER_SHAPE_RE.is_match(&text) || is_vaca_sitemap_shape(&text) {
+    } else if VIEWER_SHAPE_RE.is_match(&text)
+        || is_vaca_sitemap_shape(&text)
+        || is_google_sitemap_viewer_shape(&text)
+    {
         SitemapShape::Viewer
     } else {
         SitemapShape::Unknown
