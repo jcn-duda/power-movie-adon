@@ -29,10 +29,15 @@ static ANCHOR_OPEN: LazyLock<Regex> = LazyLock::new(|| compile(r"(?i)<a{B}[^>]*>
 pub fn parse_search_posts(html: &str, _base_url: &str) -> Vec<SitePost> {
     let mut posts: Vec<SitePost> = Vec::new();
     for article in ARTICLE.captures_iter(html) {
-        let Some(image) = IMAGE.captures(&article[1]) else {
-            continue;
-        };
-        let Some(anchor) = ANCHOR_OPEN.find(&image[1]) else {
+        // Layout antigo: `<div class="image"><a href title>`.
+        // Layout novo (baixefilmes.net, 2026-12-19): `<a class="poster-link"
+        // href title><div class="image">...</div></a>`.
+        let anchor = IMAGE
+            .captures(&article[1])
+            .and_then(|image| image.get(1))
+            .and_then(|inner| ANCHOR_OPEN.find(inner.as_str()))
+            .or_else(|| ANCHOR_OPEN.find(&article[1]));
+        let Some(anchor) = anchor else {
             continue;
         };
         let tag = anchor.as_str();

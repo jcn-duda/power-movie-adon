@@ -190,9 +190,13 @@ fn build_nerdfilmes() -> SiteNetworkConfig {
     SiteNetworkConfig {
         site_id: "nerdfilmes".into(),
         candidate_hosts: strings(&[
+            // 2026-12-19: flixtorrentshd.org → 301 → baixefilmes.net
+            // (mesmo WordPress, busca /?s= e sitemap AIOSEO v5.0.7; post de
+            // amostra retornou 4 magnets). No topo: e o host vivo; candidatos
+            // velhos ficam so como espelho/fallback.
+            "baixefilmes.net",
             // 2026-12-08: filmetorrentshd.net → 301 → www.flixtorrentshd.org
-            // (mesmo WordPress, busca /?s= e sitemap AIOSEO). No topo: e o
-            // host vivo; candidatos velhos ficam so como espelho/fallback.
+            // (mesmo WordPress, busca /?s= e sitemap AIOSEO).
             "flixtorrentshd.org",
             "xnerdfilmes.net",
             "nerdfilmestorrent.com",
