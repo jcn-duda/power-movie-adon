@@ -78,6 +78,12 @@ pub struct DiscPart {
     pub url: String,
     pub size: f64,
     pub name: String,
+    /// Segundos tocáveis a partir do início da parte, só quando o relógio do
+    /// VOB volta no meio dela e a estimativa do player sairia ~25 h a mais
+    /// (medido no `/resolve`, `adom-server/src/disc_probe.rs`). Sem salto,
+    /// fica fora do JSON.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
 }
 
 impl PlayOutcome {

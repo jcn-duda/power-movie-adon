@@ -29,6 +29,7 @@ use http::header::{CONTENT_TYPE, LOCATION};
 use http::{HeaderValue, Method, Response, StatusCode};
 use serde_json::Value;
 
+use crate::disc_probe::{with_durations, HttpRange};
 use crate::play_effects_native::{PlayEffects, PlayJob};
 use crate::resolve_bridge::PlayBridge;
 use crate::resolve_hint::{ep_parts, hint_imdb, parse_hint_json};
@@ -58,12 +59,14 @@ pub trait PlayResolver: Send + Sync {
 /// Implementação real: `adom_debrid::play` com a espera de produção.
 pub struct DebridPlay {
     client: Option<HttpClient>,
+    range: Option<HttpRange>,
 }
 
 impl DebridPlay {
     pub fn new() -> Self {
         Self {
             client: HttpClient::new().ok(),
+            range: HttpRange::new(),
         }
     }
 }
@@ -87,7 +90,7 @@ impl PlayResolver for DebridPlay {
             let Some(client) = self.client.clone() else {
                 return Err(DebridError::other("cliente http indisponivel").into());
             };
-            play::resolve_held(
+            let mut outcome = play::resolve_held(
                 service,
                 api_key,
                 info_hash,
@@ -96,7 +99,12 @@ impl PlayResolver for DebridPlay {
                 play::POLL_WAIT,
                 held,
             )
-            .await
+            .await?;
+            // DVD: a parte cujo relógio volta leva a duração tocável.
+            if let (Some(parts), Some(range)) = (outcome.parts.take(), self.range.as_ref()) {
+                outcome.parts = Some(with_durations(range, info_hash, parts).await);
+            }
+            Ok(outcome)
         })
     }
 }

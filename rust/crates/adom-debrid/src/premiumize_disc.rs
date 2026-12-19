@@ -51,6 +51,7 @@ fn disc_parts(files: &[ContentFile], hint: &PlayHint) -> Option<Vec<DiscPart>> {
                 url: file.link.clone(),
                 size: part.size,
                 name: base_name(&part.path),
+                duration: None,
             })
         })
         .collect()

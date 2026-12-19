@@ -93,6 +93,7 @@ fn disc_parts(
                 url: download_link(remote, &part.path, part.size)?,
                 size: part.size,
                 name: base_name(&part.path),
+                duration: None,
             })
         })
         .collect()

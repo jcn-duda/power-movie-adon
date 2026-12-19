@@ -249,11 +249,13 @@ async fn dvd_responde_partes_em_json_e_grava_vivo() {
             url: "https://cdn.test/VTS_01_1.VOB".into(),
             size: 1_073_741_824.0,
             name: "VTS_01_1.VOB".into(),
+            duration: None,
         },
         adom_debrid::play::DiscPart {
             url: "https://cdn.test/VTS_01_2.VOB".into(),
             size: 900_000_000.0,
             name: "VTS_01_2.VOB".into(),
+            duration: None,
         },
     ];
     let outcome = PlayOutcome {

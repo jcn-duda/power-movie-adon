@@ -146,7 +146,7 @@ pub use dk_seal::{derive_dk_key, is_sealed, seal_dk, unseal_dk};
 pub use retired_indexers::{rename_indexer_id, rename_indexer_ids, RETIRED_INDEXERS};
 // ── debrid file select ────────────────────────────────────────────────
 pub use debrid::{
-    base_name, dvd_title_parts, is_sample, is_site_ad, is_video, looks_disc_release,
+    base_name, disc_pts, dvd_title_parts, is_sample, is_site_ad, is_video, looks_disc_release,
     looks_multi_work_files, looks_pack_by_files, only_disc_images, pick_code_label, pick_file,
     pick_work_file, work_coverage, DebridFile, EpisodeContext, EpisodeEvidence, PickCode,
     PickOutcome, PlayHint, WorkHint,

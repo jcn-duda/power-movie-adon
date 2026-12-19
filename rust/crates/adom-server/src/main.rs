@@ -12,6 +12,8 @@ mod br_coverage;
 mod br_coverage_io;
 mod catalog_admin;
 mod config;
+/// Duração tocável das partes de DVD cujo relógio volta (`/resolve`).
+mod disc_probe;
 /// Interrogatório de áudio do tail (T3-L7a): fila e veredito sem o Node.
 mod dub_audit;
 mod dub_audit_writes;

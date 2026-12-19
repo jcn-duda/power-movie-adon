@@ -6,6 +6,7 @@
 //! exporta; quem lança é o `audio-audit`, fora desta fase.
 
 mod disc;
+pub mod disc_pts;
 mod episode;
 mod text;
 mod work;

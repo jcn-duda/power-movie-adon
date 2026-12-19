@@ -141,6 +141,7 @@ impl TorBox {
                 url,
                 size: part.size,
                 name: base_name(&part.path),
+                duration: None,
             });
         }
         Ok(Some(out))
