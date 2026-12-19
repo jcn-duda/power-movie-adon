@@ -353,7 +353,7 @@ async fn check_lista_mapa_e_list_files() {
     assert!(wide.query.contains("list_files=true"));
     assert!(wide.query.contains(H2));
     assert_eq!(wide.query.matches("hash=").count(), 2);
-    assert!(narrow.query.contains("list_files=false"));
+    assert!(narrow.query.contains("list_files=true"));
     assert!(narrow.query.contains("format=list"));
     assert_eq!(narrow.query.matches("hash=").count(), 1);
     assert!(!report

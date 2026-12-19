@@ -7,6 +7,7 @@ use adom_core::{EpisodeContext, EpisodeEvidence, PickCode};
 use reqwest::Method;
 use serde_json::Value;
 
+use super::torbox_cached::{parse_cached, BatchOut};
 use super::{is_ready, scalar_id, CacheFile, CacheReport, TorBox};
 use crate::error::DebridError;
 
@@ -50,11 +51,6 @@ pub(super) async fn check_cached(
     fold_batches(results)
 }
 
-struct BatchOut {
-    hashes: Vec<String>,
-    files: Vec<(String, Vec<CacheFile>)>,
-}
-
 async fn check_batch(
     svc: &TorBox,
     api_key: &str,
@@ -62,14 +58,10 @@ async fn check_batch(
     want: &HashSet<String>,
     timeout: Duration,
 ) -> Result<BatchOut, DebridError> {
-    let list_files = if batch.iter().any(|hash| want.contains(&hash.to_lowercase())) {
-        "true"
-    } else {
-        "false"
-    };
+    // Lista sempre: é ela que revela o fake "em cache" sem vídeo (abaixo).
     let mut params: Vec<(&str, &str)> = batch.iter().map(|hash| ("hash", hash.as_str())).collect();
     params.push(("format", "list"));
-    params.push(("list_files", list_files));
+    params.push(("list_files", "true"));
     let data = svc
         .call(
             api_key,
@@ -80,7 +72,7 @@ async fn check_batch(
             timeout,
         )
         .await?;
-    Ok(parse_cached(&data, want, list_files == "true"))
+    Ok(parse_cached(&data, want))
 }
 
 fn fold_batches(results: Vec<Result<BatchOut, DebridError>>) -> Result<CacheReport, DebridError> {
@@ -147,67 +139,6 @@ fn merge_batch(
         }
         files.push((hash, list));
     }
-}
-
-/// Lista preserva a ordem. Mapa segue o `serde_json::Map` (chaves ordenadas).
-fn parse_cached(data: &Value, want: &HashSet<String>, list_files: bool) -> BatchOut {
-    let mut hashes = Vec::new();
-    let mut files = Vec::new();
-    for item in entries_of(data) {
-        let hash = hash_of(&item);
-        if hash.is_empty() || hashes.iter().any(|have| have == &hash) {
-            continue;
-        }
-        // Só o hash pedido: o lote pode misturar episódio avulso com pack.
-        if list_files && want.contains(&hash) {
-            if let Some(found) = files_of(&item) {
-                files.push((hash.clone(), found));
-            }
-        }
-        hashes.push(hash);
-    }
-    BatchOut { hashes, files }
-}
-
-fn entries_of(data: &Value) -> Vec<Value> {
-    match data.get("data") {
-        Some(Value::Array(rows)) => rows.clone(),
-        Some(Value::Object(map)) => map
-            .iter()
-            .map(|(hash, info)| {
-                let mut obj = match info {
-                    Value::Object(fields) => fields.clone(),
-                    _ => serde_json::Map::new(),
-                };
-                obj.insert("hash".to_string(), Value::String(hash.clone()));
-                Value::Object(obj)
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn hash_of(item: &Value) -> String {
-    match item.get("hash") {
-        Some(Value::String(text)) => text.to_lowercase(),
-        Some(Value::Number(number)) => number.to_string().to_lowercase(),
-        _ => String::new(),
-    }
-}
-
-fn files_of(item: &Value) -> Option<Vec<CacheFile>> {
-    let list = item.get("files")?.as_array()?;
-    if list.is_empty() {
-        return None;
-    }
-    Some(
-        list.iter()
-            .map(|file| CacheFile {
-                path: file_path(file),
-                size: file_size(file),
-            })
-            .collect(),
-    )
 }
 
 /// Morto não segura vaga. Sem prova de morte (`unknown`, `stalled`) ocupa slot.

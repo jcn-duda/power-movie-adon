@@ -336,6 +336,8 @@ fn js_truthy(value: Option<&Value>) -> bool {
     }
 }
 
+#[path = "torbox_cached.rs"]
+mod torbox_cached;
 #[path = "torbox_check.rs"]
 mod torbox_check;
 #[path = "torbox_enqueue.rs"]

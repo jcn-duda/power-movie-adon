@@ -21,7 +21,6 @@ pub use reject_reason::RelevanceRejectReason;
 
 use crate::admits_multi_work_pack;
 use crate::franchise_extension_contradicts;
-use crate::is_non_feature;
 use crate::magnet_display_name;
 use crate::magnet_season_contradicts;
 use crate::magnet_year_contradicts;
@@ -40,6 +39,7 @@ use crate::short_name_identity;
 use crate::short_name_tail_contradicts;
 use crate::title_tokens;
 use crate::ShortNameIdentity;
+use crate::{is_executable_bait, is_non_feature};
 use crate::{pre_home_release_contradicts, pre_home_unsourced_contradicts};
 pub(crate) use series_markers::series_release_numbers_other_work;
 use series_markers::{movie_carries_series_marker, series_release_looks_like_movie};
@@ -298,7 +298,7 @@ impl<'a> Decider<'a> {
             }
         }
 
-        if is_non_feature(&[title, dn], &self.names_str) {
+        if is_non_feature(&[title, dn], &self.names_str) || is_executable_bait(&[title, dn]) {
             return Some(RelevanceRejectReason::NonFeature);
         }
 

@@ -116,3 +116,15 @@ pub fn pre_home_unsourced_contradicts(
         .iter()
         .any(|t| !t.is_empty() && cinema_re().is_match(&cleaned(t)))
 }
+
+/// Título que termina em executável do Windows (`.exe`, `.scr`…): isca, não
+/// filme. Medido no acervo da produção (2026-12-17): 74 títulos assim, todos
+/// fake ("Resident Evil (2026) … FLUX.exe", "The Odyssey (2026) … MULTI.scr");
+/// o play daria `no_video`. Só o FIM do nome conta: `.com` e arquivos
+/// compactados ficam de fora (site no nome, vídeo dentro do pacote).
+/// Divergência proposital do TS do `esm`.
+pub fn is_executable_bait(texts: &[&str]) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = compiled(&RE, r"(?i)\.(?:EXE|SCR|LNK|BAT|CMD|MSI|PIF|VBS)\s*$");
+    texts.iter().any(|t| re.is_match(t.trim_end()))
+}
