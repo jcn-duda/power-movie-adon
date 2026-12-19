@@ -358,6 +358,8 @@ describe('entrypoint: indexers que derrubam o Chromium ficam estacionados', () =
     );
   });
 
+  test('1337x é estacionado: o desafio do FlareSolverr estoura 55 s', () => assert.match(script, /^\s*park_stock_indexer 1337x\s*$/m));
+
   test('estacionar não apaga: o card vai para o irmão -disabled', () => {
     // A mesma disciplina do Apache/HDR — reversível por um `mv` de volta.
     const park = script.slice(script.indexOf('park_stock_indexer() {'));

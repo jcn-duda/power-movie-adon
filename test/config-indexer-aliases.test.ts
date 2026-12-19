@@ -177,7 +177,7 @@ describe('config: listas de indexer lidas só pelo Rust', () => {
     assert.equal(list.op, '||', 'index-only: vazio não pode zerar a lista');
     assert.equal(
       list.value,
-      'redetorrent-cardigann,apachetorrent-cardigann,hdrtorrent-cardigann,magnetdownload,1337x,kickasstorrents-ws',
+      'redetorrent-cardigann,apachetorrent-cardigann,hdrtorrent-cardigann,magnetdownload,1337x,kickasstorrents-ws,kickasstorrents-to,limetorrents',
     );
     for (const rel of [
       'rust/crates/adom-search/src/orchestrator/jackett_collector_env.rs',

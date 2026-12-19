@@ -138,12 +138,16 @@ export const jackett = () => ({
   // resolução do magnet permanece (JACKETT_RESOLVE_DOWNLOAD_INDEXERS) e o
   // colhedor o consulta individualmente com orçamento dedicado
   // (JACKETT_INDEX_ONLY_HARVEST_TIMEOUT_MS).
+  // `kickasstorrents-to` e `limetorrents` (medido em 2026-12-19): entregam
+  // (91 e 39 releases na mesma query), mas o FlareSolverr deles levou 37 s e
+  // 59 s contra o orçamento vivo de 4 s — viravam falha todo request. Entram
+  // no index-only para o colhedor (orçamento de 90 s), fora do /stream.
   // Sem leitor no Node desde o corte do `/stream`: quem consome a lista é o
   // Rust, que lê a MESMA env (`jackett_collector.rs`, `stream_config.rs` e
   // `harvest/drain_shape.rs`). O campo aqui é o espelho do operador — não
   // apague achando que está morto, e não mude um lado sem o outro.
   indexOnlyIndexers: indexerList(
-    process.env.JACKETT_INDEX_ONLY_INDEXERS || 'redetorrent-cardigann,apachetorrent-cardigann,hdrtorrent-cardigann,magnetdownload,1337x,kickasstorrents-ws',
+    process.env.JACKETT_INDEX_ONLY_INDEXERS || 'redetorrent-cardigann,apachetorrent-cardigann,hdrtorrent-cardigann,magnetdownload,1337x,kickasstorrents-ws,kickasstorrents-to,limetorrents',
   ),
   // Exceção de PRESENÇA no plano ao vivo: indexers que continuam sendo
   // index-only para todos os outros fins (allowedSourceIndexer não filtra por ji,

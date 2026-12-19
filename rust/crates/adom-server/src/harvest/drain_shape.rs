@@ -13,7 +13,7 @@ use adom_search::orchestrator::{MetaQuery, RawItem};
 pub(crate) const DEFAULT_LIVE_EXEMPT: &str = "apachetorrent-cardigann";
 
 /// Default do Node para `JACKETT_INDEX_ONLY_INDEXERS` (`src/config/jackett.ts`).
-pub(crate) const DEFAULT_INDEX_ONLY: &str = "redetorrent-cardigann,apachetorrent-cardigann,hdrtorrent-cardigann,magnetdownload,1337x,kickasstorrents-ws";
+pub(crate) const DEFAULT_INDEX_ONLY: &str = "redetorrent-cardigann,apachetorrent-cardigann,hdrtorrent-cardigann,magnetdownload,1337x,kickasstorrents-ws,kickasstorrents-to,limetorrents";
 
 /// `JACKETT_INDEX_ONLY_INDEXERS` do processo — a fonte que a sonda do worker
 /// consulta (o `OrchestratorConfig` não existe quando o worker nasce).

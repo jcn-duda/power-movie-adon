@@ -226,6 +226,13 @@ bootstrap_jackett_indexers() {
   # em 24 h. Estacionar no Jackett corta na fonte para qualquer instalação.
   park_stock_indexer magnetdownload
 
+  # 1337x: já estava index-only, mas em 2026-12-19 o FlareSolverr não resolveu
+  # o desafio (timeout após 55 s; a consulta Jackett zerou em ~57 s). O mesmo
+  # timeout já aparecia no log do gateway. Estacionar tira o custo da fila do
+  # colhedor; o id segue em JACKETT_INDEX_ONLY_INDEXERS para que reativar o
+  # card não o traga para o /stream.
+  park_stock_indexer 1337x
+
   # `kickasstorrents-ws` VOLTOU (Jackett v0.24.2903, medido em 2026-10-24: 84
   # releases, 13 s com o Flare frio e 1 s com a sessao quente). Continua
   # passando pelo FlareSolverr, entao entra como INDEX-ONLY
