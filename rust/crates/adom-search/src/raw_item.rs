@@ -56,9 +56,9 @@ pub struct RawItem {
     pub proven_quality: Option<String>,
     /// Origem BR só pelo indexer, sem promessa de áudio (`brOriginOnly`).
     pub br_origin_only: bool,
-    /// DUAL global cujo título começa com o nome pt do TMDB (`ptTitleDual`,
-    /// marcado pelo Node): prova de origem BR que o acento não trouxe.
+    /// DUAL global que começa com o nome pt do TMDB (`ptTitleDual`): prova BR.
     pub pt_title_dual: bool,
+    pub pt_original_work: bool, // obra nacional: ver `apply_pt_original_work`
     /// Rótulo do tracker para exibição (`tracker || Tracker || Indexer` do
     /// Jackett, ex.: "Rede Torrent"); `indexer` segue sendo o id das cotas.
     pub tracker: Option<String>,

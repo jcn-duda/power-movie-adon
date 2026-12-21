@@ -9,8 +9,8 @@
 
 use adom_core::{
     audio_from_title, dn_contradicts_dub_claim, en_scene_mirror_title, explicit_pt_audio,
-    foreign_lang_named_for_bucket, looks_pt_br, pt_title_dual_marks, russian_dub_dn,
-    scene_dual_anime, PtTitleDualItem, PtTitleDualTitles,
+    foreign_lang_named_for_bucket, has_pt_signs, looks_pt_br, normalize_title, pt_title_dual_marks,
+    russian_dub_dn, scene_dual_anime, strong_en_scene_mark, PtTitleDualItem, PtTitleDualTitles,
 };
 
 use crate::raw_item::RawItem;
@@ -46,6 +46,23 @@ pub fn apply_pt_title_dual(items: &mut [RawItem], titles: Option<&PtTitleDualTit
     }
 }
 
+/// Marca [`RawItem::pt_original_work`] no lote quando o título ORIGINAL da obra
+/// é o português e difere do inglês ("Ainda Estou Aqui" × "I'm Still Here"):
+/// produção nacional. "Bad Monkey" (original = en) não marca.
+pub fn apply_pt_original_work(items: &mut [RawItem], titles: Option<&PtTitleDualTitles>) {
+    let Some(titles) = titles else {
+        return;
+    };
+    let norm = |t: &Option<String>| t.as_deref().map(normalize_title).unwrap_or_default();
+    let (original, pt, en) = (norm(&titles.original), norm(&titles.pt), norm(&titles.en));
+    if original.is_empty() || original != pt || original == en {
+        return;
+    }
+    for item in items.iter_mut() {
+        item.pt_original_work = true;
+    }
+}
+
 /// Origem BR do stream (`isBr` do `toStremioStream`): título PT (acento,
 /// vocabulário ou `ptTitleDual`) prova sozinho; o flag do indexer só vale se o
 /// título não for o nome de cena EN intacto — agregador BR republica magnet
@@ -59,7 +76,13 @@ pub fn apply_pt_title_dual(items: &mut [RawItem], titles: Option<&PtTitleDualTit
 /// index-only e era justamente por ali que a The Cycle russa chegava.
 pub fn origin_is_br(item: &RawItem, title: &str, audit: &AudioAudit) -> bool {
     let proven_pt = item.proven_audio.as_deref().is_some_and(is_dub_label);
-    if !proven_pt && russian_dub_dn(&item.origin_dn()) {
+    let origin_dn = item.origin_dn();
+    if !proven_pt && russian_dub_dn(&origin_dn) {
+        return false;
+    }
+    let pt: Vec<&str> = audit.pt_markers.iter().map(String::as_str).collect();
+    let en: Vec<&str> = audit.en_groups.iter().map(String::as_str).collect();
+    if !proven_pt && en_scene_dn_vetoes_br(item, title, &origin_dn, &pt, &en, audit.enabled) {
         return false;
     }
     if item.pt_title_dual || looks_pt_br(title) {
@@ -73,9 +96,52 @@ pub fn origin_is_br(item: &RawItem, title: &str, audit: &AudioAudit) -> bool {
     if !proven_pt && scene_dual_anime(title) {
         return false;
     }
-    let pt: Vec<&str> = audit.pt_markers.iter().map(String::as_str).collect();
-    let en: Vec<&str> = audit.en_groups.iter().map(String::as_str).collect();
     !en_scene_mirror_title(title, &pt, &en)
+}
+
+/// Grupos cujo rip guarda só a faixa ORIGINAL e que os sites BR usam como fonte
+/// de filme nacional: "Ainda Estou Aqui", "Tim Maia", "Carga Máxima"… vêm do YTS com
+/// áudio português. Medido no magnets.db (2026-12-21): 87 dos 91 vetos em obra
+/// brasileira eram YTS/YIFY; o espelho gringo desses grupos ainda cai no play.
+const ORIGINAL_AUDIO_GROUPS: &[&str] = &["yts", "yify"];
+
+/// Veto de origem BR pelo `dn=` de cena EN, irmão do `russian_dub_dn`. O
+/// NerdFilmes publicou "Bad Monkey 1ª Temporada E01 [1080p DUBLADO]" com os
+/// magnets `…-FLUX[TGx]`, `…-NTb[TGx]` e `…-ETHEL[TGx]` (2026-12-21): o título
+/// do post provava BR, os três ganhavam vaga reservada e só caíam um a um, no
+/// play, como `dub_lie`. Critério do play (`dn_contradicts_dub_claim`: grupo de
+/// cena sem marcador PT; REMUX fora), com as exceções medidas no magnets.db
+/// (1.509 de 178.873 releases BR vetadas; 3 com prova de áudio estrangeiro no
+/// arquivo, nenhuma com prova de PT):
+/// - só contradiz quem PROMETE dublado, pelo título ou pelo acervo
+///   (`bank_br_dub` — o espelho do TPB, com título EN truncado, herdava o BR
+///   por ali e liderava a lista);
+/// - LEGENDADO ou NACIONAL escritos no título preservam: o áudio inglês é o
+///   anunciado, ou o original é português (398 "Dual Audio … [LEGENDADO]");
+/// - obra nacional, `dn` com sinal de português e grupo de áudio original
+///   (YTS/YIFY) preservam.
+fn en_scene_dn_vetoes_br(
+    item: &RawItem,
+    title: &str,
+    dn: &str,
+    pt: &[&str],
+    en: &[&str],
+    enabled: bool,
+) -> bool {
+    if item.pt_original_work || has_pt_signs(dn) {
+        return false;
+    }
+    if !(is_dub_label(audio_from_title(title)) || item.bank_br_dub) {
+        return false;
+    }
+    let normalized = normalize_title(title);
+    let announces_original = normalized
+        .split(' ')
+        .any(|t| matches!(t, "legendado" | "legendada" | "nacional"));
+    if announces_original || !dn_contradicts_dub_claim(dn, enabled, pt, en) {
+        return false;
+    }
+    !strong_en_scene_mark(dn, pt, en).is_some_and(|g| ORIGINAL_AUDIO_GROUPS.contains(&g))
 }
 
 /// `config.audioAudit` do Node (`src/config/audit.ts`): mesmas listas e o

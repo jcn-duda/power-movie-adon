@@ -42,3 +42,143 @@ fn anime_de_cena_dual_via_mico_nao_vira_br_nem_promessa() {
     assert!(origin_is_br(&bludv_item, bludv_title, &audit));
     assert!(audio_proof(&bludv_item, bludv_title, true, &audit).dub_claim);
 }
+
+fn post_with_dn(title: &str, dn: &str) -> RawItem {
+    RawItem {
+        title: Some(title.into()),
+        indexer: Some("nerdfilmes".into()),
+        is_br: true,
+        magnet: Some(format!("magnet:?xt=urn:btih:{}&dn={dn}", "b".repeat(40))),
+        ..RawItem::default()
+    }
+}
+
+#[test]
+fn post_br_dublado_com_dn_de_cena_en_perde_a_origem_br() {
+    // Caso real (2026-12-21, Bad Monkey S01E01): os três posts "DUBLADO" do
+    // NerdFilmes eram magnets gringos do TorrentGalaxy; o 1080p tocou em inglês.
+    let audit = AudioAudit::default();
+    for (title, dn) in [
+        (
+            "Bad Monkey 1ª Temporada E01 [1080p DUBLADO]",
+            "Bad Monkey S01E01 The Floating-Human-Body-Parts Capital of America 1080p ATVP WEB-DL DDP5 1 Atmos H 264-FLUX[TGx]",
+        ),
+        (
+            "Bad Monkey 1ª Temporada E01 [720p DUBLADO 2.20 GB]",
+            "Bad+Monkey+S01E01+The+Floating-Human-Body-Parts+Capital+of+America+720p+ATVP+WEB-DL+DDP5+1+H+264-NTb[TGx]",
+        ),
+        (
+            "Bad Monkey 1ª Temporada E01 [2160p DUBLADO]",
+            "Bad.Monkey.S01E01.2160p.WEB.h265-ETHEL[TGx]",
+        ),
+    ] {
+        let item = post_with_dn(title, dn);
+        assert!(!origin_is_br(&item, title, &audit), "{dn}");
+        assert!(!audio_proof(&item, title, false, &audit).dub_claim, "{dn}");
+    }
+
+    // Do acervo (sem magnet próprio): o `dn` vem do banco e veta igual.
+    let title = "Bad Monkey 1ª Temporada E01 [2160p DUBLADO]";
+    let do_acervo = RawItem {
+        title: Some(title.into()),
+        bank_br_dub: true,
+        bank_dn: Some("Bad.Monkey.S01E01.2160p.WEB.h265-ETHEL[TGx]".into()),
+        ..RawItem::default()
+    };
+    assert!(!origin_is_br(&do_acervo, title, &audit));
+
+    // Espelho do TPB (título EN truncado, sem promessa própria) que herdava o
+    // BR pelo acervo: era o 1º da lista em produção.
+    let tpb_title = "Bad Monkey S01E01 The Floating-Human-Body-Parts Capital of Ameri";
+    let mut tpb = post_with_dn(
+        tpb_title,
+        "Bad+Monkey+S01E01+The+Floating-Human-Body-Parts+Capital+of+America+720p+ATVP+WEB-DL+DDP5+1+H+264-NTb[TGx]",
+    );
+    tpb.indexer = Some("thepiratebay".into());
+    tpb.is_br = false;
+    tpb.bank_br_dub = true;
+    assert!(!origin_is_br(&tpb, tpb_title, &audit));
+}
+
+#[test]
+fn dn_de_cena_en_nao_veta_o_que_tem_prova_de_pt() {
+    let audit = AudioAudit::default();
+    let title = "Bad Monkey 1ª Temporada E01 [1080p DUBLADO]";
+    // Marcador PT no próprio dn preserva (release BR com tag de grupo).
+    let dual = post_with_dn(title, "Bad.Monkey.S01E01.1080p.WEB-DL.DUAL.5.1-TGx");
+    assert!(origin_is_br(&dual, title, &audit));
+    // REMUX copia as faixas do disco: não contradiz.
+    let remux = post_with_dn(title, "Bad.Monkey.S01E01.2160p.REMUX-ETHEL");
+    assert!(origin_is_br(&remux, title, &audit));
+    // Prova de arquivo com PT vence o dn.
+    let mut medido = post_with_dn(title, "Bad.Monkey.S01E01.2160p.WEB.h265-ETHEL[TGx]");
+    medido.proven_audio = Some("Dublado".into());
+    assert!(origin_is_br(&medido, title, &audit));
+    // Kill-switch AUDIO_AUDIT=false desliga o veto.
+    let off = AudioAudit {
+        enabled: false,
+        ..AudioAudit::default()
+    };
+    let gringo = post_with_dn(title, "Bad.Monkey.S01E01.2160p.WEB.h265-ETHEL[TGx]");
+    assert!(origin_is_br(&gringo, title, &off));
+    // Post LEGENDADO não promete PT: magnet de cena EN é o anunciado.
+    let leg_title = "S.W.A.T. 6ª Temporada (2022) E01 [1080p LEGENDADO]";
+    let legendado = post_with_dn(
+        leg_title,
+        "S.W.A.T.2017.S06E01.Thai.Hard.1080p.AMZN.WEBRip.DDP5.1.x264-NTb[rartv]",
+    );
+    assert!(origin_is_br(&legendado, leg_title, &audit));
+    // Prefixo "Dual Audio" do site com botão LEGENDADO (398 no magnets.db).
+    let dual_leg = "Falling Skies 5ª Temporada Dual Audio – (2015) HDTV – – E04 [HDTV LEGENDADO]";
+    let mut dual_leg_item = post_with_dn(dual_leg, "Falling.Skies.S05E04.HDTV.x264-KILLERS[ettv]");
+    dual_leg_item.bank_br_dub = true;
+    assert!(origin_is_br(&dual_leg_item, dual_leg, &audit));
+    // "Nacional" no título é promessa de áudio original PT.
+    let nac_word = "Carga Máxima (2023) WEB-DL Nacional [1080p WEB-DL DUBLADO 3.1 GB]";
+    let nac_word_item = post_with_dn(nac_word, "Overhaul.2023.1080p.WEB.h264-EDITH[TGx]");
+    assert!(origin_is_br(&nac_word_item, nac_word, &audit));
+    // YTS/YIFY guardam só a faixa original: fonte de filme nacional nos sites
+    // BR ("Tim Maia", nome igual em toda língua, nenhum meta o distingue).
+    let tim = "Tim Maia (2014) [1080p BLU-RAY DUBLADO 2.61 GB]";
+    let tim_item = post_with_dn(tim, "Tim Maia (2014) [1080p] [YTS.BZ]");
+    assert!(origin_is_br(&tim_item, tim, &audit));
+    // Obra nacional por outro grupo: o meta marca (original == pt != en);
+    // "Bad Monkey" (original == en) não marca.
+    let nac_title = "Ainda Estou Aqui (2024) [1080p WEB-DL DUBLADO]";
+    let nac_dn = "Im.Still.Here.2024.1080p.WEB.h264-ETHEL[TGx]";
+    let mut lote = vec![post_with_dn(nac_title, nac_dn)];
+    assert!(
+        !origin_is_br(&lote[0], nac_title, &audit),
+        "sem o meta, o grupo EN veta"
+    );
+    let titulos = |original: &str, pt: &str, en: &str| PtTitleDualTitles {
+        original: Some(original.into()),
+        pt: Some(pt.into()),
+        en: Some(en.into()),
+    };
+    apply_pt_original_work(
+        &mut lote,
+        Some(&titulos(
+            "Ainda Estou Aqui",
+            "Ainda Estou Aqui",
+            "I'm Still Here",
+        )),
+    );
+    assert!(origin_is_br(&lote[0], nac_title, &audit));
+    let mut gringo_lote = vec![post_with_dn(
+        title,
+        "Bad.Monkey.S01E01.2160p.WEB.h265-ETHEL[TGx]",
+    )];
+    apply_pt_original_work(
+        &mut gringo_lote,
+        Some(&titulos("Bad Monkey", "Bad Monkey", "Bad Monkey")),
+    );
+    assert!(!origin_is_br(&gringo_lote[0], title, &audit));
+    // Post sem dn (BR que não publica nome no magnet) segue BR pelo título.
+    let sem_dn = RawItem {
+        title: Some(title.into()),
+        is_br: true,
+        ..RawItem::default()
+    };
+    assert!(origin_is_br(&sem_dn, title, &audit));
+}

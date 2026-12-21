@@ -9,7 +9,7 @@ use adom_core::{
 
 use crate::raw_item::RawItem;
 
-use super::audio_proof::apply_pt_title_dual;
+use super::audio_proof::{apply_pt_original_work, apply_pt_title_dual};
 use super::finalize::finalize_streams;
 use super::helpers::*;
 use super::size_limit::episode_size_limit;
@@ -96,6 +96,7 @@ pub fn build_stream_list(
     // a decisão é do núcleo, não da flag que a rota anexou ao item. Marca antes
     // do filtro de título — o lote filtrado também alimenta o índice de releases.
     apply_pt_title_dual(&mut raw, ctx.titles.as_ref());
+    apply_pt_original_work(&mut raw, ctx.titles.as_ref());
 
     // 2. Release falsa: executável no título/dn, mesmo hash de um executável
     //    e irmão com a base de um executável do lote/acervo (bases injetadas).
