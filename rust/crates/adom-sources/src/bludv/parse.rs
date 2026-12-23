@@ -214,6 +214,7 @@ fn is_gate_host(host: &str) -> bool {
             | "bludvfilmes2.xyz"
             | "bludv2.com"
             | "bludv3.com"
+            | "bludv4.com"
             | "bludv.net"
             | "bludv.xyz"
             | "bludv.to"

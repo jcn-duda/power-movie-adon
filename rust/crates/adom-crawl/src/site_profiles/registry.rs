@@ -158,6 +158,8 @@ fn build_bludv() -> SiteNetworkConfig {
             "bludv2.com",
             // 2026-12-08: bludv2.com → 301 → bludv3.com.
             "bludv3.com",
+            // 2026-12-22: bludv3.com → 301 → bludv4.com (mesmo tema e portão).
+            "bludv4.com",
             // 2026-12-09: bludv.xyz virou parking page da Namecheap (4,7 KB, 200
             // em `/?s=`); bludv.net e bludv.to ainda resolvem (162.4.84.239) mas
             // a cadeia do certificado não valida e o que servem é uma página de
@@ -190,10 +192,14 @@ fn build_nerdfilmes() -> SiteNetworkConfig {
     SiteNetworkConfig {
         site_id: "nerdfilmes".into(),
         candidate_hosts: strings(&[
+            // 2026-12-23: baixefilmes.net → 301 → www.terrafilmes.com (mesma
+            // marcação de busca e magnet direto no post; sitemap agora é do
+            // Yoast). No topo: é o host vivo; candidatos velhos ficam só como
+            // espelho/fallback.
+            "terrafilmes.com",
             // 2026-12-19: flixtorrentshd.org → 301 → baixefilmes.net
             // (mesmo WordPress, busca /?s= e sitemap AIOSEO v5.0.7; post de
-            // amostra retornou 4 magnets). No topo: e o host vivo; candidatos
-            // velhos ficam so como espelho/fallback.
+            // amostra retornou 4 magnets).
             "baixefilmes.net",
             // 2026-12-08: filmetorrentshd.net → 301 → www.flixtorrentshd.org
             // (mesmo WordPress, busca /?s= e sitemap AIOSEO).

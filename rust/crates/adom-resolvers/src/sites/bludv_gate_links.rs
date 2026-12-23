@@ -21,6 +21,7 @@ static GATE_HOSTS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
         "bludvfilmes2.xyz",
         "bludv2.com",
         "bludv3.com",
+        "bludv4.com",
         "bludv.net",
         "bludv.xyz",
         "bludv.to",
