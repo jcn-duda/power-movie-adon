@@ -23,7 +23,7 @@ const VACA_HOST: &str = "vaqueirofilmes.com";
 const NERD: &str = "nerdfilmes";
 // A descoberta bate no PRIMEIRO `candidate_hosts` do registry; o dublê tem
 // que servir esse host, senão o índice vira 404 e o teste mede outra coisa.
-const NERD_HOST: &str = "terrafilmes.com";
+const NERD_HOST: &str = "nerdtorrents.org";
 const REDE: &str = "redetorrent-cardigann";
 const REDE_HOST: &str = "redetorrent.xyz";
 

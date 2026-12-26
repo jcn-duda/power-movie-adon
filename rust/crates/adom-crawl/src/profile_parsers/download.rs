@@ -28,13 +28,11 @@ pub fn is_default_protector_host(hostname: &str) -> bool {
     protector_suffixes::is_protector_host(hostname)
 }
 
-/// `parseDownloadLinks` com o `throw` do desempate VISÍVEL.
+/// `parseDownloadLinks` com o `Err` do parser VISÍVEL.
 ///
-/// Autoridade: `vacatorrent-parsers.ts:92-100` passa o `packPattern` CRU (sem
-/// `/g`) como `packMatchAll` e `release-rules.ts:222-228` faz o `matchAll` do JS
-/// lançar `TypeError`; `link-collector.ts:94-106` NÃO envolve o botão emitido em
-/// `try/catch`, então o post inteiro falha. Devolver lista parcial seria inventar
-/// um comportamento que o TS não tem.
+/// O TS lançava no desempate (`matchAll` sem `/g`). O núcleo da Vaca agora
+/// desempata pelo último marcador, como o BLUDV: sinopse em inglês com
+/// "batch" não pode mais zerar o card.
 pub fn try_parse_download_links(
     html: &str,
     base_url: Option<&str>,
@@ -55,8 +53,7 @@ pub fn try_parse_download_links(
 
 /// Parseia botões de download do VacaTorrent (filme ou episódio).
 ///
-/// Variante tolerante da API histórica: o `Err` do desempate vira lista VAZIA
-/// (exatamente o que o `throw` produz para quem chama — nenhum botão), e o
+/// Variante tolerante da API histórica: `Err` vira lista VAZIA e o
 /// `page_parser` cai no status `no_torrent`. Quem precisa distinguir "sem
 /// torrent" de "o parser explodiu" deve usar `try_parse_download_links`.
 pub fn parse_download_links(
@@ -117,20 +114,28 @@ mod tests {
         );
     }
 
-    /// O `Err` do desempate tem que ser VISÍVEL na variante `try_` e degradar
-    /// para vazio na histórica — nunca lista parcial.
+    /// Empate episódio+pack no mesmo segmento: o botão sai, sem número se o
+    /// pack veio depois. A sinopse em inglês com "batch" não pode derrubar.
     #[test]
-    fn empate_devolve_zero_botoes_e_o_motivo() {
+    fn empate_desempata_e_batch_na_sinopse_nao_derruba() {
         let html = r#"<div>EPISÓDIO 3 TEMPORADA COMPLETA</div>
             <a href="https://systemtech.space/enc/go.php?id=1">Download 1080p (2 GB)</a>"#;
-        let erro = try_parse_download_links(html, Some("https://vaca.example/x/"), None, None);
-        assert!(
-            matches!(&erro, Err(e) if e.contains("matchAll")),
-            "{erro:?}"
-        );
-        assert_eq!(
-            parse_download_links(html, Some("https://vaca.example/x/"), None, None),
-            Vec::new()
-        );
+        let links = try_parse_download_links(html, Some("https://vaca.example/x/"), None, None)
+            .expect("desempate");
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].episode, None);
+
+        let live = r#"<p>a fresh batch of first-year students</p>
+            <div>EPISÓDIO 1 Assassin From the White Room</div>
+            <a href="https://vaqueirofilmes.com/enc/go.php?id=1">Download</a>"#;
+        let live_links = try_parse_download_links(
+            live,
+            Some("https://vaqueirofilmes.com/tv/classroom/season/temporada-4/"),
+            None,
+            None,
+        )
+        .expect("batch na sinopse");
+        assert_eq!(live_links.len(), 1);
+        assert_eq!(live_links[0].episode, Some(1));
     }
 }

@@ -66,8 +66,8 @@ pub enum EpisodeScope {
     SegmentOnly,
 }
 
-/// `packMatchAll` do desempate: o bludv passa o clone `/g`; comando/vaca passam
-/// o padrão CRU `/i`, e o `matchAll` do JS lança `TypeError` — preservado.
+/// `packMatchAll` do desempate: o bludv (e agora a vaca) passa o clone `/g`;
+/// o comando passa o padrão CRU `/i`, e o `matchAll` do JS lança `TypeError`.
 pub enum PackMatchAll<'a> {
     Regex(&'a Regex),
     Throws,

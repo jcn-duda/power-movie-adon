@@ -45,8 +45,8 @@ pub trait CollectorHooks {
     fn audio_from_anchor(&self, _anchor_text: &str) -> Option<String> {
         None
     }
-    /// `Err` = o `throw` do TS (o `matchAll` sem `/g` do desempate de
-    /// comando/vaca), preservado: no botão emitido ele derruba o post inteiro.
+    /// `Err` = o `throw` do TS (o `matchAll` sem `/g` do desempate do
+    /// comando), preservado: no botão emitido ele derruba o post inteiro.
     fn episode_step(
         &self,
         segment: &str,

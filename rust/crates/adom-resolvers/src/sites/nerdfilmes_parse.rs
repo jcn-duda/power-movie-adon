@@ -30,8 +30,8 @@ pub fn parse_search_posts(html: &str, _base_url: &str) -> Vec<SitePost> {
     let mut posts: Vec<SitePost> = Vec::new();
     for article in ARTICLE.captures_iter(html) {
         // Layout antigo: `<div class="image"><a href title>`.
-        // Layout novo (baixefilmes.net, 2026-12-19): `<a class="poster-link"
-        // href title><div class="image">...</div></a>`.
+        // Layout novo (baixefilmes.net 2026-12-19, ainda em nerdtorrents.org):
+        // `<a class="poster-link" href title><div class="image">...</div></a>`.
         let anchor = IMAGE
             .captures(&article[1])
             .and_then(|image| image.get(1))

@@ -192,10 +192,15 @@ fn build_nerdfilmes() -> SiteNetworkConfig {
     SiteNetworkConfig {
         site_id: "nerdfilmes".into(),
         candidate_hosts: strings(&[
+            // 2026-12-25: www.terrafilmes.com → 301 → nerdtorrents.org (mesmo
+            // WordPress, tema Nerdfilmes, busca /?s= com poster-link, sitemap
+            // AIOSEO, magnet direto no post). No topo: é o host vivo; o salto
+            // intermediário e os espelhos velhos ficam na lista para o
+            // redirect não virar blocked_host.
+            "nerdtorrents.org",
             // 2026-12-23: baixefilmes.net → 301 → www.terrafilmes.com (mesma
             // marcação de busca e magnet direto no post; sitemap agora é do
-            // Yoast). No topo: é o host vivo; candidatos velhos ficam só como
-            // espelho/fallback.
+            // Yoast).
             "terrafilmes.com",
             // 2026-12-19: flixtorrentshd.org → 301 → baixefilmes.net
             // (mesmo WordPress, busca /?s= e sitemap AIOSEO v5.0.7; post de

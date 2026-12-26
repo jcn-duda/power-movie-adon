@@ -11,8 +11,7 @@
 //! Paridade com o JS (preservada no núcleo, com as linhas de autoridade): `\b` é
 //! ASCII (`(?-u:\b)` / `FB`), e as diferenças vivas dos cards ficam de pé — fonte
 //! `BLRAY`, pack com `\bbatch\b`, faixa com `[.\-s]*`, título sem faixa de
-//! episódio, e o desempate de episódio com o `matchAll` cru que LANÇA (vira `Err`
-//! e derruba o post inteiro).
+//! episódio. O desempate usa o pack global (divergência do `matchAll` cru do TS).
 
 use adom_crawl::profile_parsers::ResolverLink;
 use adom_crawl::resolver_text::escape_html;

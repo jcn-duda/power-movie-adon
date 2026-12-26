@@ -45,7 +45,8 @@ export const resolvers = () => ({
   // 2026-12-01: galaxyfilmes.org responde 301 para www.filmetorrentshd.net.
   // 2026-12-08: filmetorrentshd.net responde 301 para www.flixtorrentshd.org.
   // 2026-12-23: baixefilmes.net responde 301 para www.terrafilmes.com.
-  nerdfilmesUrl: (process.env.NERDFILMES_URL || 'https://www.terrafilmes.com').replace(/\/$/, ''),
+  // 2026-12-25: www.terrafilmes.com responde 301 para nerdtorrents.org.
+  nerdfilmesUrl: (process.env.NERDFILMES_URL || 'https://nerdtorrents.org').replace(/\/$/, ''),
   torrentdosfilmesUrl: (process.env.TORRENTDOSFILMES_URL || 'https://torrentdosfilmes-v2.xyz').replace(/\/$/, ''),
   // Vaca Torrent voltou ao domínio antigo: medido em 2026-11-02,
   // vaqueirofilmes1.com redireciona para vaqueirofilmes.com, que serve o site.

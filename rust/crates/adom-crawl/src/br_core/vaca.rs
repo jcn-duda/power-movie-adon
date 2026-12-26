@@ -4,7 +4,7 @@
 //! pelos dois lados: o resolver (`adom-resolvers/src/sites/vacatorrent*.rs`, via
 //! `crate::common::vaca`) e o raspador (`adom-crawl/src/profile_parsers/*`).
 //! Antes havia duas cópias de cada regra e o raspador ficou para trás: sem o
-//! `throw` do desempate, sem o passo de episódio na âncora "Veja Online", com
+//! desempate de episódio, sem o passo de episódio na âncora "Veja Online", com
 //! regex combinada no lugar dos cinco passos de `cleanMarkTitle` e com o decoder
 //! errado. A versão fiel é uma só — a que o oráculo TS já media no resolver.
 //!
@@ -149,9 +149,10 @@ impl CollectorHooks for VacaHooks<'_> {
     fn audio_from_anchor(&self, anchor_text: &str) -> Option<String> {
         classify_audio(anchor_text)
     }
-    /// `episodeStep` (`:92-100`): escopo `anchor-writes`, `tieBreak: true` e
-    /// `packMatchAll` = o pack CRU (sem `/g`), que no JS faz o `matchAll` lançar
-    /// `TypeError` — preservado como `Err` (`release-rules.ts:222-228`).
+    /// `episodeStep` (`:92-100`): escopo `anchor-writes`, `tieBreak: true`.
+    /// O TS passa o pack CRU (sem `/g`) e o `matchAll` lança; aqui o desempate
+    /// usa o mesmo padrão global do BLUDV. Sem isso a sinopse em inglês com
+    /// "batch" + um número de episódio derruba o card inteiro (`matchAll`).
     fn episode_step(
         &self,
         segment: &str,
@@ -165,7 +166,7 @@ impl CollectorHooks for VacaHooks<'_> {
             range: Some(&rules.range),
             ep: &rules.episode,
             extract: Some(rules),
-            pack_match_all: Some(PackMatchAll::Throws),
+            pack_match_all: Some(PackMatchAll::Regex(&rules.pack)),
             tie_break: true,
             ep_range_group: None,
         }
@@ -301,18 +302,18 @@ mod tests {
         VacaParseOptions::default()
     }
 
-    /// Autoridade do `throw`: `packMatchAll: episodeRules.packPattern` cru
-    /// (`vacatorrent-parsers.ts:98`) + `release-rules.ts:222-228`. O segmento tem
-    /// marcador de episódio E pack → desempate → `TypeError`, e num botão emitido
-    /// isso derruba o post inteiro (lista vazia, não lista parcial).
+    /// Divergência proposital do TS: o `matchAll` cru lançava e derrubava o
+    /// card. O desempate compara o último episódio com o último pack.
     #[test]
-    fn empate_de_seletor_lanca_como_no_ts() {
+    fn empate_de_seletor_desempata_pelo_ultimo_marcador() {
         let html = r#"<div>EPISÓDIO 3 TEMPORADA COMPLETA</div>
             <a href="https://systemtech.space/enc/go.php?id=1">Download 1080p (2 GB)</a>"#;
-        let got = post_links(html, Some("https://vaca.example/x/"), &opts(), None);
-        assert!(
-            matches!(&got, Err(e) if e.contains("matchAll")),
-            "esperava o TypeError do matchAll, veio {got:?}"
+        let links = post_links(html, Some("https://vaca.example/x/"), &opts(), None)
+            .expect("desempate não pode derrubar o card");
+        assert_eq!(links.len(), 1);
+        assert_eq!(
+            links[0].episode, None,
+            "pack depois do episódio zera o número"
         );
     }
 
