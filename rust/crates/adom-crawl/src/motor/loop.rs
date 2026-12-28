@@ -176,6 +176,8 @@ pub struct CrawlMotor {
     /// Relógio POR SITE da próxima rodada de descoberta (memória: restart
     /// descobre uma vez, que é o comportamento correto depois de um deploy).
     pub(super) discover_next_at: super::discovery_tick::DiscoverClock,
+    /// Falhas seguidas da descoberta por site (recuo progressivo).
+    pub(super) discover_failures: super::discovery_tick::DiscoverFailures,
     /// Rodízio entre os sites que descobrem (um site faminto não pode ser
     /// preterido por outro com fila grande).
     pub(super) discover_cursor: Arc<Mutex<usize>>,
@@ -207,6 +209,7 @@ impl CrawlMotor {
             mico: None,
             discovery: None,
             discover_next_at: Arc::new(Mutex::new(HashMap::new())),
+            discover_failures: Arc::new(Mutex::new(HashMap::new())),
             discover_cursor: Arc::new(Mutex::new(0)),
             discovery_busy: Arc::new(AtomicBool::new(false)),
             control: Arc::new(CrawlControl::default()),

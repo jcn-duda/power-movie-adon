@@ -3,7 +3,7 @@
 //! Sem esta costura o motor drenava a fila e parava em `sem-fila` para sempre —
 //! a fila `crawl_url` é ALIMENTADA pela descoberta. O contrato medido aqui: um
 //! site por tick com rodízio, relógio por site (completa = intervalo cheio,
-//! parcial/erro = retry curto) e nenhum site órfão depois de erro.
+//! parcial = retry curto, erro = recuo em dobro) e nenhum site órfão depois de erro.
 //!
 //! Custo, cursores e a costura com a fila ficam em
 //! `discovery_tick_state_tests`; o harness é `discovery_tick_test_support`.
@@ -102,6 +102,55 @@ async fn erro_do_site_nao_derruba_o_tick() {
         0,
         "erro antes do fetch de obra não cobra"
     );
+}
+
+/// Vence só o `PRIMEIRO` e devolve a espera agendada depois da rodada.
+async fn espera_apos_rodada(motor: &CrawlMotor) -> i64 {
+    let agora = now_ms();
+    {
+        let mut clock = motor.discover_next_at.lock().await;
+        for site in discoverable_sites() {
+            clock.insert(site.to_string(), agora + 86_400_000);
+        }
+        clock.insert(PRIMEIRO.to_string(), 0);
+    }
+    motor.discover_once().await;
+    let alvo = motor.discover_next_at.lock().await[PRIMEIRO];
+    alvo - agora
+}
+
+/// Site barrado pelo Cloudflare não pode ser retentado a cada minuto: cada
+/// tentativa segura o FlareSolverr, que é o mesmo da busca ao vivo.
+#[tokio::test]
+async fn erro_seguido_recua_em_dobro_ate_o_intervalo() {
+    let (_dir, db) = db_temp();
+    let fake = FakeDiscovery::new((0..12).map(|_| Err("desafio".to_string())).collect());
+    let motor = motor(&db, "http://127.0.0.1:1", fake);
+
+    for n in 0..12u32 {
+        let esperado = (5_000i64 << n).min(3_600_000);
+        let espera = espera_apos_rodada(&motor).await;
+        assert!(
+            (esperado..esperado + 2_000).contains(&espera),
+            "falha {}: esperava ~{esperado} ms, veio {espera}",
+            n + 1
+        );
+    }
+}
+
+/// O site respondeu (mesmo pela metade): a próxima falha recomeça do curto.
+#[tokio::test]
+async fn rodada_atendida_zera_o_recuo() {
+    let (_dir, db) = db_temp();
+    let erro = || Err("desafio".to_string());
+    let fake = FakeDiscovery::new(vec![erro(), erro(), erro(), Ok(report_parcial()), erro()]);
+    let motor = motor(&db, "http://127.0.0.1:1", fake);
+
+    let mut esperas = Vec::new();
+    for _ in 0..5 {
+        esperas.push(espera_apos_rodada(&motor).await / 5_000);
+    }
+    assert_eq!(esperas, vec![1, 2, 4, 1, 1]);
 }
 
 #[tokio::test]

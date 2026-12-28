@@ -10,9 +10,10 @@
 //!   requisições e não pode segurar o lote paralelo;
 //! - cada site tem o SEU relógio (memória do processo): restart descobre uma
 //!   vez, que é o comportamento correto depois de um deploy;
-//! - descoberta **completa** espera `discovery_interval_ms`; **parcial** ou
-//!   erro volta no prazo curto de retry (as fontes perdidas precisam ser
-//!   relidas, senão o cursor fica velho por uma hora);
+//! - descoberta **completa** espera `discovery_interval_ms`; **parcial** volta
+//!   no prazo curto de retry (as fontes perdidas precisam ser relidas, senão o
+//!   cursor fica velho por uma hora); **erro** recua em dobro a cada falha
+//!   seguida, até `discovery_interval_ms`;
 //! - o custo REAL da rodada entra no MESMO teto por hora das páginas;
 //! - cursor durável só avança com a completude DAQUELE kind (`next_cursor`).
 
@@ -24,7 +25,7 @@ use tokio::sync::Mutex;
 
 use super::r#loop::{with_store, CrawlMotor};
 use super::site_clock::{delay_efetivo, DISCOVERY_HOLD_CAP_MS};
-use super::types::now_ms;
+use super::types::{error_backoff_ms, now_ms};
 use crate::discovery::{
     cursor_key, discoverable_sites, discovery_cuts, next_cursor, DiscoveryOptions, SiteDiscovery,
     CURSOR_MOVIE_KEY, LEGACY_CURSOR_KEY,
@@ -67,6 +68,10 @@ impl Drop for DiscoverySlot {
 /// processo, não estado do acervo.
 pub(super) type DiscoverClock = Arc<Mutex<HashMap<String, i64>>>;
 
+/// Falhas SEGUIDAS da descoberta por site; some na primeira rodada que o site
+/// atende. Memória pelo mesmo motivo do relógio.
+pub(super) type DiscoverFailures = Arc<Mutex<HashMap<String, u32>>>;
+
 impl CrawlMotor {
     /// Liga a descoberta de sitemap. Sem isto o motor não descobre nada e a
     /// fila só anda pelo que já estava lá (e pelo Mico).
@@ -84,6 +89,7 @@ impl CrawlMotor {
     /// do "reprocessar" do painel.
     pub async fn force_discovery(&self) {
         self.discover_next_at.lock().await.clear();
+        self.discover_failures.lock().await.clear();
     }
 
     /// Dispara a rodada em task própria, se não houver outra em curso. Quem chama
@@ -139,7 +145,14 @@ impl CrawlMotor {
             Ok(report) => {
                 self.charge_budget(report.request_cost).await;
                 let tick = self.enqueue_report(&site, &report, now).await;
-                self.schedule(&site, now, tick.partial).await;
+                self.discover_failures.lock().await.remove(&site);
+                // Intervalo cheio só quando a rodada fechou completa.
+                let delay = if tick.partial {
+                    self.config.retry_base_ms
+                } else {
+                    self.config.discovery_interval_ms
+                };
+                self.schedule(&site, now, delay).await;
                 // Fase 0: rodada COMPLETA gasta dezenas de requisições seguidas
                 // no site — as páginas da fila descansam proporcionalmente ao
                 // que a rodada gastou (teto de 15 min). PARCIAL não segura:
@@ -158,9 +171,13 @@ impl CrawlMotor {
                 Some(tick)
             }
             Err(e) => {
-                // Erro não derruba o motor: o site volta no retry curto.
-                eprintln!("[motor] descoberta {site}: {e}");
-                self.schedule(&site, now, true).await;
+                // Erro não derruba o motor, mas recua: retry fixo de 1 min num
+                // site barrado pelo Cloudflare tomou ~20% do FlareSolverr, que
+                // atende um pedido por vez (medido na VPS em 2026-12-28).
+                let delay = self.next_failure_delay(&site).await;
+                let secs = delay / 1000;
+                eprintln!("[motor] descoberta {site}: {e} (nova tentativa em {secs}s)");
+                self.schedule(&site, now, delay).await;
                 None
             }
         }
@@ -291,18 +308,25 @@ impl CrawlMotor {
         None
     }
 
-    /// Agenda a próxima rodada do site: intervalo cheio quando a rodada fechou
-    /// completa, retry curto quando ficou parcial ou falhou.
-    async fn schedule(&self, site: &str, now: i64, retry: bool) {
-        let delay = if retry {
-            self.config.retry_base_ms as i64
-        } else {
-            self.config.discovery_interval_ms as i64
-        };
-        self.discover_next_at
-            .lock()
-            .await
-            .insert(site.to_string(), now.saturating_add(delay.max(1_000)));
+    /// Conta mais uma falha seguida do site e devolve a espera: o retry curto
+    /// dobrando, com teto no intervalo de uma rodada completa.
+    async fn next_failure_delay(&self, site: &str) -> u64 {
+        let mut failures = self.discover_failures.lock().await;
+        let streak = failures.entry(site.to_string()).or_insert(0);
+        *streak = streak.saturating_add(1);
+        error_backoff_ms(
+            self.config.retry_base_ms,
+            self.config.discovery_interval_ms,
+            *streak,
+        )
+    }
+
+    /// Agenda a próxima rodada do site.
+    async fn schedule(&self, site: &str, now: i64, delay_ms: u64) {
+        self.discover_next_at.lock().await.insert(
+            site.to_string(),
+            now.saturating_add(delay_ms.max(1_000) as i64),
+        );
     }
 
     /// Cursores por kind do site, com a migração do cursor LEGADO (Fase 6) para

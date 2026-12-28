@@ -707,7 +707,9 @@ paralelo limitado (`CRAWL_MAX_PARALLEL`, default 3; Flare-sites numa faixa
   `complete:true` avança o cursor por cima de acervo nunca lido.
 - **Descoberta roda em task própria** (`spawn_discovery`, uma de cada vez): dentro
   do tick, cada rodada parava as páginas de todos os sites (~2 min por página
-  depois do boot, medido em 2026-11-02).
+  depois do boot, medido em 2026-11-02). Rodada que falha **recua em dobro** por site (1, 2,
+  4 min…, teto `CRAWL_DISCOVERY_INTERVAL_MS`); parcial segue no retry curto e zera a
+  conta. O retry fixo de 1 min tomava ~20% do FlareSolverr com a Vaca barrada.
 - Identidade da página = `(site, url_key)` (caminho, sem host). Estado é por
   site; seleção pura no sidecar (`adom-crawl::policy::crawl_site_select`, com
   limite de fome para a descoberta). Fila serve novidade primeiro. O Node não
