@@ -141,7 +141,21 @@ pub(crate) fn has_pt_signs_for_dual(title: &str) -> bool {
     if fr_context_re().is_match(&t) {
         return false;
     }
-    t.contains('Ç') || pt_stop_re().find_iter(&t).count() >= 2
+    t.contains('Ç') || pt_stops_prove_pt(&t)
+}
+
+/// Duas preposições bastam, menos quando TODAS são `NO`: em anime é a partícula
+/// japonesa ("Chinmoku no Majo no Kakushigoto") e em inglês é "não" ("No Way
+/// Home [No LOGO]"). Medido no magnets.db em 2026-12-28: 145 releases `Dual`
+/// viravam BR só por isso. `DE`/`NA` seguem contando: tirá-los mexeria em
+/// título PT de verdade.
+fn pt_stops_prove_pt(t: &str) -> bool {
+    let (mut total, mut only_no) = (0usize, true);
+    for found in pt_stop_re().find_iter(t) {
+        total += 1;
+        only_no &= found.as_str() == "NO";
+    }
+    total >= 2 && !only_no
 }
 
 /// `brOriginMark`: origem BR pelo nome, para NÃO apagar. Marca de site, a
@@ -201,6 +215,24 @@ pub fn scene_dual_anime(title: &str) -> bool {
         || br_site_marks_re().is_match(&t)
         || filmes_word_re().is_match(&t);
     !pt_signs && !crate::pt_audio_guards::explicit_pt_audio(title)
+}
+
+/// `Dual` cujo único "português" é o `no` repetido (ver [`pt_stops_prove_pt`]).
+/// A captura gravou `is_br` nessas releases antes da correção e a marca do
+/// acervo e do índice só sobe: quem lê o flag precisa desmenti-lo pelo título.
+/// `MULTi` fica de fora, como em [`scene_dual_anime`].
+pub fn dual_with_only_repeated_no(title: &str) -> bool {
+    let t = js_canon(title);
+    let without_subs = scene_multi_subs_re().replace_all(&t, " ");
+    t.contains("DUAL")
+        && pt_stop_re().find_iter(&t).count() >= 2
+        && !pt_stops_prove_pt(&t)
+        && !scene_multi_audio_re().is_match(&without_subs)
+        && !accent_re().is_match(&t)
+        && !pt_vocab_re().is_match(&t)
+        && !br_site_marks_re().is_match(&t)
+        && !filmes_word_re().is_match(&t)
+        && !crate::pt_audio_guards::explicit_pt_audio(title)
 }
 
 #[cfg(test)]

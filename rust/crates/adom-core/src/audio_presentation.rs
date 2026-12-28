@@ -319,6 +319,26 @@ mod tests {
         }
     }
 
+    /// `no` repetido não é português: partícula japonesa ou "no" inglês. Com
+    /// outra preposição ou sinal PT ao lado, o lado BR continua de pé.
+    #[test]
+    fn dual_com_no_repetido_nao_vira_br() {
+        for titulo in [
+            "[sam] The Apothecary Diaries S01 | Kusuriya no Hitorigoto [Dual-Audio]\n[sam] Kusuriya no Hitorigoto - 09.mkv",
+            "[LostYears] Silent Witch - S01E02 [Dual-Audio] | Chinmoku no Majo no Kakushigoto",
+            "Spider-Man No Way Home (2021) 1080p V2 HDCAM [No LOGO] Dual Audio",
+        ] {
+            assert!(!looks_pt_br(titulo), "{titulo}");
+        }
+        for titulo in [
+            "Perdidos no Espaço no Limite 2018 Dual Audio 1080p",
+            "Tempestade no Deserto da Morte 2019 DUAL 1080p",
+            "Presos no Gelo no Inverno 2020 DUAL DUBLADO",
+        ] {
+            assert!(looks_pt_br(titulo), "{titulo}");
+        }
+    }
+
     /// Dual francês não vira BR dublado pelo `ç`/preposição, e o lado BR
     /// continua de pé (ç sem contexto francês, ã/õ, site com fronteira).
     #[test]

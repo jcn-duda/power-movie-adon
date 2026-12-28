@@ -59,14 +59,14 @@ pub struct RawItem {
     /// DUAL global que começa com o nome pt do TMDB (`ptTitleDual`): prova BR.
     pub pt_title_dual: bool,
     pub pt_original_work: bool, // obra nacional: ver `apply_pt_original_work`
+    pub en_original_work: bool, // obra de título original inglês: idem
     /// Rótulo do tracker para exibição (`tracker || Tracker || Indexer` do
     /// Jackett, ex.: "Rede Torrent"); `indexer` segue sendo o id das cotas.
     pub tracker: Option<String>,
     /// Fonte gravada no índice (`mediaSource`) para raw sem magnet.
     pub media_source: Option<String>,
-    /// `dn=` do acervo (`magnets.db`) para o item do índice, que não carrega
-    /// magnet. Só a origem BR lê ([`RawItem::origin_dn`]): filtros e play
-    /// seguem sem `dn`, como antes.
+    /// `dn=` do acervo (`magnets.db`) para o item do índice, sem magnet. Só a
+    /// origem BR lê ([`RawItem::origin_dn`]): filtros e play seguem sem `dn`.
     pub bank_dn: Option<String>,
     /// O acervo já aprovou este hash em outras obras — refeito a cada build.
     pub shared_by_other_works: bool,

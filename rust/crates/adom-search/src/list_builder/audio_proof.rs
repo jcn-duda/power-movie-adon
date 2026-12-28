@@ -8,9 +8,10 @@
 //! `dn=` de cena EN do próprio torrent ainda pode anular.
 
 use adom_core::{
-    audio_from_title, dn_contradicts_dub_claim, en_scene_mirror_title, explicit_pt_audio,
-    foreign_lang_named_for_bucket, has_pt_signs, looks_pt_br, normalize_title, pt_title_dual_marks,
-    russian_dub_dn, scene_dual_anime, strong_en_scene_mark, PtTitleDualItem, PtTitleDualTitles,
+    audio_from_title, dn_contradicts_dub_claim, dual_with_only_repeated_no, en_scene_mirror_title,
+    explicit_pt_audio, foreign_lang_named_for_bucket, has_pt_signs, looks_pt_br, normalize_title,
+    pt_title_dual_marks, russian_dub_dn, scene_dual_anime, strong_en_scene_mark, PtTitleDualItem,
+    PtTitleDualTitles,
 };
 
 use crate::raw_item::RawItem;
@@ -49,17 +50,22 @@ pub fn apply_pt_title_dual(items: &mut [RawItem], titles: Option<&PtTitleDualTit
 /// Marca [`RawItem::pt_original_work`] no lote quando o título ORIGINAL da obra
 /// é o português e difere do inglês ("Ainda Estou Aqui" × "I'm Still Here"):
 /// produção nacional. "Bad Monkey" (original = en) não marca.
+///
+/// O inverso vira [`RawItem::en_original_work`]: original igual ao inglês e
+/// diferente do português ("I Play Rocky" × "Eu Sou o Rocky"). Obra nacional de
+/// título único ("Tim Maia") não marca nenhum dos dois.
 pub fn apply_pt_original_work(items: &mut [RawItem], titles: Option<&PtTitleDualTitles>) {
     let Some(titles) = titles else {
         return;
     };
     let norm = |t: &Option<String>| t.as_deref().map(normalize_title).unwrap_or_default();
     let (original, pt, en) = (norm(&titles.original), norm(&titles.pt), norm(&titles.en));
-    if original.is_empty() || original != pt || original == en {
+    if original.is_empty() || pt.is_empty() || (original == pt) == (original == en) {
         return;
     }
     for item in items.iter_mut() {
-        item.pt_original_work = true;
+        item.pt_original_work = original == pt;
+        item.en_original_work = original == en;
     }
 }
 
@@ -96,7 +102,35 @@ pub fn origin_is_br(item: &RawItem, title: &str, audit: &AudioAudit) -> bool {
     if !proven_pt && scene_dual_anime(title) {
         return false;
     }
+    // Flag gravado quando o `no` japonês contava como português (2026-12-28).
+    if !proven_pt && !from_br_site(item) && dual_with_only_repeated_no(title) {
+        return false;
+    }
     !en_scene_mirror_title(title, &pt, &en)
+}
+
+/// Sites BR de verdade, pelo id ou rótulo do card. O Mico fica de fora de
+/// propósito: ele republica os animes do Nyaa.
+const BR_SITES: &[&str] = &[
+    "apache",
+    "bludv",
+    "comando",
+    "hdr",
+    "nerdfilmes",
+    "redetorrent",
+    "torrentdosfilmes",
+    "vaca",
+];
+
+fn from_br_site(item: &RawItem) -> bool {
+    let names = item
+        .indexer
+        .iter()
+        .chain(&item.tracker)
+        .chain(&item.sources);
+    names
+        .map(|name| name.to_ascii_lowercase().replace(' ', ""))
+        .any(|name| BR_SITES.iter().any(|site| name.contains(site)))
 }
 
 /// Grupos cujo rip guarda só a faixa ORIGINAL e que os sites BR usam como fonte
@@ -119,7 +153,11 @@ const ORIGINAL_AUDIO_GROUPS: &[&str] = &["yts", "yify"];
 /// - LEGENDADO ou NACIONAL escritos no título preservam: o áudio inglês é o
 ///   anunciado, ou o original é português (398 "Dual Audio … [LEGENDADO]");
 /// - obra nacional, `dn` com sinal de português e grupo de áudio original
-///   (YTS/YIFY) preservam.
+///   (YTS/YIFY) preservam — menos em obra de original inglês, onde o rip YTS é
+///   o áudio inglês: "Eu Sou o Rocky (2026)" do NerdFilmes era o `-YTS` gringo
+///   e abria a lista como BR (2026-12-28). O `dn` com domínio de site que
+///   reempacota ("VAMOSTORRENT.COM", "HIDRATORRENTS.ORG") preserva. Simulado em 219.761 releases BR do acervo: nenhuma
+///   obra nacional perde a origem.
 fn en_scene_dn_vetoes_br(
     item: &RawItem,
     title: &str,
@@ -141,7 +179,8 @@ fn en_scene_dn_vetoes_br(
     if announces_original || !dn_contradicts_dub_claim(dn, enabled, pt, en) {
         return false;
     }
-    !strong_en_scene_mark(dn, pt, en).is_some_and(|g| ORIGINAL_AUDIO_GROUPS.contains(&g))
+    (item.en_original_work && !dn.to_ascii_lowercase().contains("torrent"))
+        || !strong_en_scene_mark(dn, pt, en).is_some_and(|g| ORIGINAL_AUDIO_GROUPS.contains(&g))
 }
 
 /// `config.audioAudit` do Node (`src/config/audit.ts`): mesmas listas e o

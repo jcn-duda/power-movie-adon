@@ -909,6 +909,13 @@ Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
   como temporada **1** (`adom-core::debrid::fansub`): título único, 2+ números, sem
   marca de continuação ("Título 2", "2nd Season"). Fora disso segue `EpisodePick` —
   tocar o episódio errado é pior que recusar. Divergência proposital do `esm`.
+- `no` repetido não é português: em anime é partícula ("Chinmoku no Majo no
+  Kakushigoto") e punha 145 releases `Dual` como BR. `has_pt_signs_for_dual` exige
+  outra preposição junto; o `is_br` já gravado no acervo/índice (só sobe) é
+  desmentido na leitura (`dual_with_only_repeated_no`), menos em card de site BR.
+- Site BR republica rip gringo: o `dn=` de cena EN tira o "BR". A exceção do YTS/YIFY
+  só vale se a obra não é de original inglês (`RawItem::en_original_work`, pelos
+  títulos da obra); "LEGENDADO" no post preserva a origem.
 - "Temporada Completa" no singular é pack de **uma** temporada.
 - Cinemeta e TMDB com anos a mais de 2 de distância: o filtro aceita os DOIS
   (`altYear`, `catalog-year.ts`) — Monster: global "2018", BR "2021". Filme de

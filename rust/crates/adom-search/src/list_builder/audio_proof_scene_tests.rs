@@ -182,3 +182,90 @@ fn dn_de_cena_en_nao_veta_o_que_tem_prova_de_pt() {
     };
     assert!(origin_is_br(&sem_dn, title, &audit));
 }
+
+#[test]
+fn flag_br_gravado_pelo_no_japones_e_desmentido_pelo_titulo() {
+    let audit = AudioAudit::default();
+    let anime = "[sam] The Apothecary Diaries S01 | Kusuriya no Hitorigoto [Dual-Audio]\n[sam] Kusuriya no Hitorigoto - 09.mkv";
+    let item = |indexer: &str, title: &str| RawItem {
+        title: Some(title.into()),
+        indexer: Some(indexer.into()),
+        is_br: true,
+        bank_br_dub: true,
+        ..RawItem::default()
+    };
+    for indexer in ["NyaaSi", "mico"] {
+        assert!(
+            !origin_is_br(&item(indexer, anime), anime, &audit),
+            "{indexer}"
+        );
+    }
+    // Site BR de verdade: o card manda, o título não desmente.
+    let br = "Presos no Gelo no Inverno 2020 [1080p DUAL]";
+    for indexer in ["apachetorrent-cardigann", "Comando", "HDR Torrents"] {
+        assert!(origin_is_br(&item(indexer, br), br, &audit), "{indexer}");
+    }
+    // Prova de arquivo em português passa por cima.
+    let proven = RawItem {
+        proven_audio: Some("Dublado".into()),
+        ..item("NyaaSi", anime)
+    };
+    assert!(origin_is_br(&proven, anime, &audit));
+}
+
+#[test]
+fn yts_gringo_republicado_por_site_br_so_vale_br_em_obra_nacional() {
+    let audit = AudioAudit::default();
+    let titles = |original: &str, pt: &str, en: &str| PtTitleDualTitles {
+        original: Some(original.into()),
+        pt: Some(pt.into()),
+        en: Some(en.into()),
+    };
+    let br = |title: &str, dn: &str, bank_br_dub, works: PtTitleDualTitles| {
+        let mut items = [RawItem {
+            bank_br_dub,
+            ..post_with_dn(title, dn)
+        }];
+        apply_pt_original_work(&mut items, Some(&works));
+        origin_is_br(&items[0], title, &audit)
+    };
+    // Caso real da VPS: a Vaca publicou "DUAL" e o acervo herdou o dublado.
+    let rocky = || titles("I Play Rocky", "Eu Sou o Rocky", "I Play Rocky");
+    let dn = "I+Play+Rocky+(2026)+2160p+WEBRip+5.1+10Bit+x265+-YTS";
+    assert!(!br("Eu Sou o Rocky (2026)", dn, true, rocky()));
+    // Sem promessa de dublado o post segue BR: virar global com 1 seeder o
+    // tiraria da lista de quem usa P2P.
+    assert!(br("Eu Sou o Rocky (2026)", dn, false, rocky()));
+    assert!(!br(
+        "Eu Sou o Rocky (2026) [1080p DUAL 2.36 GB]",
+        dn,
+        true,
+        rocky()
+    ));
+    // LEGENDADO anuncia o áudio original; sinal PT no `dn` prova o arquivo.
+    assert!(br(
+        "Eu Sou o Rocky (2026) [1080p LEGENDADO]",
+        dn,
+        true,
+        rocky()
+    ));
+    for site in [
+        "HIDRATORRENTS.ORG.-LEGENDADO-..",
+        "VAMOSTORRENT.COM.-PARTE-UNICA-..",
+    ] {
+        let repack = format!("{site}I+Play+Rocky+(2026)+[1080p]+[YTS.MX]");
+        assert!(
+            br("Eu Sou o Rocky (2026)", &repack, true, rocky()),
+            "{site}"
+        );
+    }
+    let dub_dn = "I.Play.Rocky.2026.1080p.DUBLADO-YTS";
+    assert!(br("Eu Sou o Rocky (2026)", dub_dn, true, rocky()));
+    // Nacional: título original português ou único preserva o YTS.
+    let here = titles("Ainda Estou Aqui", "Ainda Estou Aqui", "I'm Still Here");
+    let here_dn = "I+m+Still+Here+(2024)+1080p+BluRay+x264+-YTS";
+    assert!(br("Ainda Estou Aqui (2024)", here_dn, true, here));
+    let maia = titles("Tim Maia", "Tim Maia", "Tim Maia");
+    let maia_dn = "Tim+Maia+(2014)+1080p+BluRay+x264+-YTS";
+    assert!(br("Tim Maia (2014) [1080p NACIONAL]", maia_dn, true, maia));
+}
