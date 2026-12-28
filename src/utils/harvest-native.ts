@@ -13,10 +13,8 @@
 //   - pausar / drenar / limpar / configurar pelo painel.
 //
 // O `harvester_enqueue` da busca NÃO passa por aqui: o gateway o consome no
-// próprio processo (`rust/crates/adom-server/src/harvest_effect.rs` — o salto
-// pelo Node, que só o devolvia à admin 8711, saiu no corte). Se o efeito
-// chegar ao Node (colhedor desligado), é aceito sem execução e contado em
-// `nativeOnly` pela rota `/internal/search/effects`.
+// próprio processo (`rust/crates/adom-server/src/harvest_effect.rs`). Se não
+// houver colhedor, o tail nativo conta e registra o kind sem dono.
 //
 // Contrato BEST-EFFORT, igual ao `streams-store-native`: falha de rede/tempo
 // vira "sem efeito" + backoff curto. Nenhuma dessas chamadas pode derrubar

@@ -141,7 +141,7 @@ pub use index_source::{
     allowed_source_indexer, bank_limits, bank_read_window, obra_targets, BankFilterCtx, BankLookup,
     IndexedReleaseWire, MagnetBankSource, ReleaseIndexSource, SharedBank, SharedIndex,
 };
-pub use internal_routes::{InternalRoutes, MetaRoutes, NodeRoutes, RouteFuture};
+pub use internal_routes::{FallbackRoutes, MetaRoutes, RouteFuture};
 pub use jackett_collector::{
     plan_jackett_searches, try_jackett_collector_from_env, JackettCollector, PlannedJackettSearch,
 };
@@ -163,9 +163,7 @@ pub use nzbgeek_collector::{try_nzbgeek_collector_from_env, NzbgeekCollector};
 pub use prowlarr_collector::{try_prowlarr_collector_from_env, ProwlarrCollector};
 pub use respond::{SearchOutcome, StreamRequest, NOTICE_SEARCHING};
 pub use sources_rust::{try_native_collectors_split, try_native_collectors_with_bludv_store};
-pub use tail::{
-    EffectsBatch, IndexBatch, NodeTailEffects, NoopTailEffects, TailEffects, TailJob, TailPlan,
-};
+pub use tail::{EffectsBatch, IndexBatch, NoopTailEffects, TailEffects, TailJob, TailPlan};
 pub use torrentio_collector::{try_torrentio_collector_from_env, TorrentioCollector};
 pub use trace::{new_trace, TraceInput, TraceRecord, TraceResponseFacts};
 
@@ -180,9 +178,8 @@ pub struct Orchestrator {
     tail: Arc<dyn TailEffects>,
     in_flight: Arc<InFlight<Arc<SearchOutcome>>>,
     refreshing: Arc<Mutex<HashSet<String>>>,
-    /// Rotas internas do Node (`/internal/search/*`), para metadados e
-    /// efeitos. Coleta, índice e banco são NATIVOS: não há rota Node.
-    routes: Option<Arc<dyn InternalRoutes>>,
+    /// Fonte de fallback gravado, usada somente pelo replay congelado.
+    routes: Option<Arc<dyn FallbackRoutes>>,
     /// Lista de arquivos por hash injetada ESTATICAMENTE: só o replay
     /// congelado (`inputs/files.json`) usa. Produção lê por hash na fonte
     /// `file_sizes`, a cada build, e só preenche o que aqui não existe.

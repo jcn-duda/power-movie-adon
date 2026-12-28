@@ -14,7 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { decideAutofetch } from '../src/utils/rust-autofetch.js';
+import { decideAutofetch } from './helpers/pipeline-oracle/rust-autofetch.js';
 import type { AutofetchCapture, AutofetchRawStream } from '../src/utils/rust-autofetch.js';
 
 const GB = 1024 ** 3;

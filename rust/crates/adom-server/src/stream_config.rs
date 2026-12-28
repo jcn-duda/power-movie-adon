@@ -62,8 +62,8 @@ pub fn orchestrator_config_from_env() -> OrchestratorConfig {
         cfg.resolve_uncached = env_flag(&raw);
     }
     // Efeitos de cauda emitidos pelo orquestrador nativo. Default ON desde o
-    // F4.4 (o pipeline de debrid do Node saiu; estas são as ÚNICAS emissões).
-    // Rollback: EFFECTS_RUST=off/0 — as filas do Node dedupam, mas o custo dobra.
+    // F4.4. EFFECTS_RUST=off/0 desativa a emissão local; não há fallback HTTP
+    // nem fila Node nesse caminho.
     cfg.effects_enabled = std::env::var("EFFECTS_RUST")
         .map(|raw| env_flag(&raw))
         .unwrap_or(true);

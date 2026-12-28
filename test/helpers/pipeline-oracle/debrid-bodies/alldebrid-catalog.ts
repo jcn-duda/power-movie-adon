@@ -18,7 +18,7 @@
  */
 import { accountScope } from '../../../../src/utils/request-key.js';
 import { wait } from '../../../../src/debrid/common.js';
-import { raceWithDeadline } from '../../../../src/utils/deadline.js';
+import { raceWithDeadline } from '../deadline.js';
 import {
   call,
   flattenFiles,

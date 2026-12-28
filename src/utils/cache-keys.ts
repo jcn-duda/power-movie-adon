@@ -165,7 +165,7 @@ const NAMESPACE_VERSIONS = Object.freeze({
   adrm: 'v1',
   // Arquivos de vídeo por hash (`fsz:v1:<hash>`, lista `{ path, size }`): o
   // tamanho do episódio num pack e do filme numa coleção. Persistido para o
-  // restart não zerar a lista (ver `debrid/file-sizes.ts`).
+  // restart não zerar a lista (a ponte `fsz`/`tsz` vive no gateway).
   fsz: 'v1',
   // Tamanho TOTAL do torrent por hash (`tsz:v1:<hash>`, bytes), da checagem
   // de cache do Premiumize. Separado do `fsz` de propósito: não é lista de
@@ -213,7 +213,7 @@ const prefix = (ns: keyof typeof NAMESPACE_VERSIONS) => `${ns}:${NAMESPACE_VERSI
 //               gravasse pelo L1, a linha só chegaria ao disco no flush e um
 //               `forget`/evicção do L1 poderia apagar ou sobrescrever a
 //               evidência nova; por isso o Node lê e grava só pela ponte.
-//   `fsz`/`tsz` — lista de arquivos e total do torrent (`debrid/file-sizes.ts`):
+//   `fsz`/`tsz` — lista de arquivos e total do torrent (KV nativo):
 //               o gateway grava pela checagem nativa e lê na montagem da lista
 //               do `/stream`. Segundo escritor pelo L1 deixaria o disco
 //               incoerente, e o flush tardio esconderia a lista do gateway.
@@ -350,7 +350,7 @@ const RUST_OWNED_PREFIXES = Object.freeze([
   // propósito — a faxina do gateway o apaga do disco (migração G1).
   prefix('rdc'),
   // Lista de arquivos e total do torrent: o prefixo fecha o `get`/`peek` do L1
-  // e o `set` do Node; quem grava e lê é a ponte (`file-sizes.ts`).
+  // e o `set` do Node; quem grava e lê é o gateway nativo.
   prefix('fsz'), prefix('tsz'),
   // Lembrança dos downloads Usenet: só o gateway lê e grava.
   prefix('nzbdl'),

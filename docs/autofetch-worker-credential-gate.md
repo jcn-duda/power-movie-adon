@@ -232,8 +232,9 @@ O que ainda depende de FATOS do Node (não é fiação do gateway): `adsub`/`adp
 nativo grava os dois (`enqueue.rs:299-316` via `obra::marker_meta`,
 `enqueue_obra.rs:294-295` → `ObraLeaseV3::commit`), como já fazia a ponte napi
 (`adom-napi/src/autofetch/state_v3.rs`). Sem eles a evicção é fail-closed
-(`evict-no-marker`/`evict-no-record`); `pf:` hoje só tem construtor de chave, sem
-escritor (`src/utils/cache-keys.ts:264-266`). As duas pendências de fiação
+(`evict-no-marker`/`evict-no-record`); `pf:` é reservado pelo gateway no KV
+nativo (`next_episode_prefetch.rs`, `put_json_if_absent` com `prefetch_key`),
+sem escritor no Node. As duas pendências de fiação
 da leva anterior **fecharam**: `suppressed_step::register_factory` é chamado em
 `boot::spawn_at` (`autofetch/boot.rs:110-112`) e `mod evict_step;` está
 declarado em `autofetch/mod.rs:55-56`.
@@ -243,7 +244,7 @@ declarado em `autofetch/mod.rs:55-56`.
 | Item | Contrato |
 |---|---|
 | Valor que liga | só o literal `on` (`autofetch/mod.rs:128-130`: `var("AUTOFETCH_WORKER").map(\|v\| v == "on") == Ok(true)`) |
-| Ausente / vazio / `1` / `true` | `prepared`: canal desligado; o efeito de trabalho é encaminhado ao Node, que **só o conta em `nativeOnly`** e não executa — o lote morre (rollback = imagem anterior) |
+| Ausente / vazio / `1` / `true` | `prepared`: canal desligado; o efeito de trabalho cai no destino sem dono do gateway (`UnownedTailEffects`, que registra o kind e descarta, sem transporte Node) e não executa — o lote morre (rollback = imagem anterior) |
 | Sem trava | `boot::production_factory` devolve `None` antes de qualquer I/O (`boot.rs:44-51`) e `shared_vault()` não cria cofre (`vault.rs:235-242`) |
 | Trava ligada, sem cofre | `production_factory` devolve `None` + log "worker fica prepared" (`boot.rs:52-55`) |
 | Trava ligada, sem cliente HTTP | `Build::new` devolve `None` (`build.rs:66-79`): `prepared` |
@@ -252,6 +253,6 @@ declarado em `autofetch/mod.rs:55-56`.
 **Ausência de chave nunca derruba o boot.** Chave ausente é escopo sem cofre: o
 passo é pulado com `no-credential` (`serve_jobs.rs:135-137`), a fila persistida
 espera no KV e nada vira erro de processo. O mesmo vale para `br_probe` sem
-colhedor: o `submit` devolve `false` e o efeito é encaminhado ao Node
-(`mod.rs:99-101`), onde só entra na conta de `nativeOnly` — recusa de trabalho,
-não falha de boot.
+colhedor: o `submit` devolve `false` (`mod.rs:105-107`) e o `NativeTailEffects`
+registra a recusa (`Routed::Deferred`, contada em `rejected`), sem transporte
+Node — recusa de trabalho, não falha de boot.

@@ -15,7 +15,7 @@ import config from '../../../../src/config.js';
 import { accountScope } from '../../../../src/utils/request-key.js';
 import * as log from '../../../../src/utils/logger.js';
 import * as metrics from '../../../../src/utils/metrics.js';
-import { raceWithDeadline } from '../../../../src/utils/deadline.js';
+import { raceWithDeadline } from '../deadline.js';
 import { call, isDeadMagnet, ACTIVE_STATES, id as adapterId, type AllDebridMagnet } from './alldebrid-api.js';
 import { preexisting, knownBefore, rememberSubmitted } from './alldebrid-inventory.js';
 import { reuploadBlocked, forgetReuploadBlock } from '../alldebrid-reupload.js';

@@ -3,7 +3,7 @@ import {
   json, batched,
   AuthError, QuotaError, RateLimitError,
 } from '../../../../src/debrid/common.js';
-import { recordTorrentTotal } from '../../../../src/debrid/file-sizes.js';
+import { recordTorrentTotal } from '../file-sizes.js';
 import { apiBaseFromEnv } from './api-base.js';
 
 const API = 'https://www.premiumize.me/api';

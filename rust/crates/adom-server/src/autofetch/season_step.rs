@@ -219,7 +219,7 @@ pub(crate) fn plan_fill(config: &SeasonStepConfig, facts: SeasonFillFacts<'_>) -
 }
 
 /// Payload do efeito → registro. Os guardas são os do `effects::season_key`
-/// mais a forma que o `parseEffects` do Node exige.
+/// e a forma que o consumidor nativo espera.
 fn normalize(payload: &Map<String, Value>) -> Option<SeasonRegister> {
     let adapter_id = text(payload, "adapter_id")?;
     let account = text(payload, "account")?;

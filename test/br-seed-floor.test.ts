@@ -15,7 +15,7 @@
 // Reescrito na leva de remoção do TS do Chupim (2026-10-28): `autofetch-runner`,
 // `autofetch-candidates` e `autofetch-seeds-pool` saíram do disco. Sobrou a
 // superfície local da MESMA régua — o oráculo do ranking (waiver + reserva BR,
-// que chama o núcleo pelo napi) e `decideAutofetch` (`rust-autofetch.ts`), o
+// que chama o núcleo pelo napi) e `decideAutofetch` (oráculo de autofetch), o
 // único lugar do Node que ainda converte `_seedFloorWaived` em decisão.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ process.env.CACHE_PERSIST = 'false';
 
 import { sortAndLimit, toStremioStream, limitReservingBr } from './helpers/pipeline-oracle/format.js';
 import * as metrics from '../src/utils/metrics.js';
-import { decideAutofetch } from '../src/utils/rust-autofetch.js';
+import { decideAutofetch } from './helpers/pipeline-oracle/rust-autofetch.js';
 import type { AutofetchCapture, AutofetchLiveSubset, AutofetchRawStream } from '../src/utils/rust-autofetch.js';
 import type { RawItem, Stream } from '../types/domain.js';
 

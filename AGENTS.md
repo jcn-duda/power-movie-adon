@@ -178,9 +178,8 @@ npm run docker:up / docker:logs
   `{"confirm": true}`. Painel operacional: `/painel` (10 abas).
   **`/test-indexer.json` responde 410** (busca de teste): coleta e colheita são
   nativas — o estado do colhedor mora em `GET /harvest` na admin do gateway.
-  **`/internal/*`** (meta e effects da busca e a rota do sidecar (activity);
-  os fatos de limpeza da AllDebrid e o `held` do play são do gateway, não há
-  rota Node para eles) só existe em loopback + token; a
+  **`/internal/activity`** é usada pelo sidecar em loopback + token. Os efeitos
+  de busca, os fatos de limpeza da AllDebrid e o `held` do play são do gateway. A
   fachada Rust recusa `/internal/*` antes do proxy (o Caddy também bloqueia). A
   guarda de loopback do Node **não** distingue o cliente atrás do proxy — a
   recusa tem que estar na fachada. **O corte nativo é FIXO**: o
@@ -287,21 +286,19 @@ Caddy → adom-server (:7000) → Orchestrator (adom-search)
   ├─ índice/banco: nativos (`adom-index`/`IdxStore`, `data/magnets.db`)
   ├─ build no núcleo (filtro → multiobra → episódio → ranking → debrid →
   │  cotas → aviso) — MESMA régua dos goldens
-  └─ efeitos (EFFECTS_RUST, default ON): POST /internal/search/effects
+  └─ efeitos (EFFECTS_RUST, default ON): consumidores nativos no gateway
 ```
 
-Gateway sem NENHUMA fonte nativa montada é **erro de boot**. O Node fora desse
-caminho: `/internal/search/effects`,
-a rota do sidecar (`/internal/activity`),
-painel/config e as pontes do Chupim (o crawl é do sidecar). A rota
-`/internal/search/meta` foi **apagada** no passo 3 do corte de 2026-10-31
-(nada mais a chamava). O
-`harvester_enqueue` entra direto na fila do colhedor do gateway
-(`adom-server::harvest_effect`); se chegar ao Node, é só contado em `nativeOnly`.
+Gateway sem NENHUMA fonte nativa montada é **erro de boot**. O Node atende
+painel/config, as pontes do Chupim e a atividade do sidecar
+(`/internal/activity`). O gateway entrega `harvester_enqueue` à fila do
+colhedor pelo `adom-server::harvest_effect`. Os efeitos sem dono são contados
+e registrados por kind no gateway. `/internal/search/effects` responde 404
+no Node, assim como `/internal/search/meta`, removida em 2026-10-31.
 O **colhedor é do gateway** (`adom-harvest`, thread própria): o Node só
 enfileira, lê estado e manda pausar/drenar/limpar pela API administrativa
-(§Cache e índice). O `/resolve` é nativo e incondicional no gateway (HMAC + debrid); o
-efeitos do play (magnetdb, proteção, ledger, listas) são gravados pelo PRÓPRIO
+(§Cache e índice). O `/resolve` é nativo e incondicional no gateway (HMAC + debrid). Os
+efeitos do play (magnetdb, proteção, ledger, listas) são gravados pelo próprio
 gateway nos stores nativos (`play_effects_native*.rs`); a rota
 `/internal/resolve/effects` saiu (responde 404). Os fatos de limpeza da AllDebrid
 (hold do autofetch, `knownBefore`, `adprot`) e o `held` do play são calculados
@@ -559,12 +556,10 @@ o resto do código não conhece serviço específico. Resolução só no **play*
   `utils/autofetch-trace.ts` (`trace.chupim` e `lastSkips` — **sem escritor
   desde o corte**: os dois anéis ficam vazios, os números do laço vêm do
   worker nativo pela admin 8711) e
-  as pontes (`utils/autofetch-native.ts`, `autofetch-state-native.ts`,
-  `rust-autofetch.ts`). A rota `/internal/search/effects` não executa mais
-  nenhum kind: `harvester_enqueue` (o gateway o enfileira no colhedor),
-  `rd_warmer` e os três de trabalho (`autofetch_batch`, `br_probe`,
-  `season_key`) são aceitos na forma e somados em `nativeOnly`, sem executor
-  do outro lado.
+  as pontes (`utils/autofetch-native.ts`, `autofetch-state-native.ts`) e os
+  tipos de `rust-autofetch.ts`. `NativeTailEffects` entrega os lotes do
+  Chupim, do warmer RD e do colhedor aos consumidores no gateway. O destino
+  final registra os efeitos sem dono, com kind e contagem.
 - **Não é mais do Node**: a posse `adsub` é gravada pela checagem nativa
   (`adom-debrid::marks_feed`) e a retenção `adprot` pelo aceite/auditoria
   nativos; o Node só lê pela ponte. O agendamento das varreduras da
@@ -579,9 +574,8 @@ o resto do código não conhece serviço específico. Resolução só no **play*
   responde `native-unavailable`, não há dreno local no Node (era segundo dono
   e, no RD, escrita fora do `shared_gate`).
   O registro da obra (`autofetch:v3:o:`) é gravado pelo commit nativo
-  (`enqueue_obra.rs:294-295`) e LIDO pela evicção (`evict_job.rs:176-177`);
-  `pf:` hoje só tem construtor de chave, sem escritor
-  (`src/utils/cache-keys.ts:264-266`).
+  (`enqueue_obra.rs:294-295`) e LIDO pela evicção (`evict_job.rs:176-177`).
+  `pf:` é a reserva do prefetch E+1 escrita pelo gateway no KV nativo.
 - **Não reintroduza o TS do Chupim**: o trabalho que o canal aceita não volta ao
   Node (`Deferred` só existe antes do `submit`), então um "fallback" novo é dono
   duplicado do mesmo lote. Ordem do corte e o que é rollback: `DEPLOY.md` §8.3 e
@@ -630,8 +624,9 @@ o resto do código não conhece serviço específico. Resolução só no **play*
   Node fala pela ponte (`src/utils/native-kv.ts`, `kvPeek`/`kvKeys`/`kvSet`/
   `kvForget`): sem L1 e sem regravar no SQLite. Dono vivo: a fila
   (`autofetch:v3:q:`), o marker (`m:`) e a blacklist (`dead:`) do Chupim, mais a
-  represa `sup:` (escrita e drenada no Rust); `pf:` segue no L1 do Node e
-  `obra:`/`probe:` são gravados pela ponte com decisão do Node.
+  represa `sup:` (escrita e drenada no Rust); `pf:` é reservado pelo gateway no
+  KV nativo (`next_episode_prefetch`, TTL 12 h) e `obra:`/`probe:` também são do
+  núcleo (commit nativo e worker), sem L1 do Node.
 - SWR só serve lista completa, `debridKnown` e com stream **tocável** (aviso não
   conta). Hit de `raw` não pinta o card de status.
 - **Addon responde do próprio índice** quando ele cobre a obra (Jackett vira
@@ -866,12 +861,12 @@ Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
 |---|---|
 | Processo / app / rotas | `src/addon.ts`, `src/app.ts`, `src/routes/*` (`register.ts` é o único ponto de montagem; `addon-router.ts` é o protocolo Stremio) |
 | Config | `src/config.ts` + `src/config/*` (operador); `src/runtime.ts` (usuário) |
-| Busca | Gateway/orquestrador: `rust/crates/adom-search` (fontes, conta, índice/banco e metadados nativos); no Node ficou só a rota de efeitos (`/internal/search/effects`, em `src/routes/internal-search-effects.ts` — a de metadados saiu no passo 3 do corte; o feed de holds saiu: o gateway calcula os fatos; `applyDebrid` só no oráculo de teste `test/helpers/pipeline-oracle/`; o `dub_audit` é nativo desde a T3-L7a) |
+| Busca | Gateway/orquestrador em `rust/crates/adom-search` para fontes, conta, índice/banco e metadados. Efeitos e auditoria de áudio em `adom-server`. `applyDebrid` fica no oráculo de teste `test/helpers/pipeline-oracle/`. |
 | Fontes | Jackett, Prowlarr, Torrentio, BLUDV e Mico nativos em `adom-sources`; conta em `adom-search` (`orchestrator/account.rs`) |
 | Autofetch / colhedor | Worker nativo do Chupim em `rust/crates/adom-server/src/autofetch/` (fila, recheck, sonda, temporada, represa `sup:` e evicção F6) — o corpo TS saiu na B4. No Node ficam `adsub`/`adprot`, as pontes e o painel — `autofetch.ts` encolhido, `autofetch-obra*`, `autofetch-marker.ts`, `utils/autofetch-native.ts`. Fila e worker do colhedor são do gateway (`adom-harvest`) e o Node só tem a ponte `src/utils/harvest-native.ts` |
 | Raspador | Motor, identificação e ingestão no sidecar (`rust/crates/adom-crawl`); no Node ficam os cards (`crawl-sites/registry.ts`), o painel (`crawl-*.ts`, `crawler-live*`, leitura pela foto `crawl-read-engine.ts`) e as ações (`dashboard-actions-crawl.ts`) |
 | Debrid | `src/debrid/` (um adaptador por serviço; `alldebrid*.ts` é família; `rd-*.ts`; `file-selector.ts`; `rust-remote.ts` é a ponte da checagem/conta/play no 8710). Warmer RD: nativo no gateway (`rust/crates/adom-server/src/rd_warmer*`, admin 8711: `/rd-warm`) e no Node só a ponte `utils/rd-warm-native.ts` |
-| Utils | `src/utils/` (`title-normalization.ts`, `trackers.ts`; `cache*.ts`, `magnetdb*.ts`, `magnet-bank-native.ts`/`-transfer.ts`, `release-index.ts` + `release-index-store.ts`, `native-kv.ts` (leitura do KV nativo), `sign.ts`, `deadline.ts`…) |
+| Utils | `src/utils/` (`title-normalization.ts`, `trackers.ts`; `cache*.ts`, `magnetdb*.ts`, `magnet-bank-native.ts`, `release-index.ts` + `release-index-store.ts`, `native-kv.ts` e `sign.ts`) |
 | Clientes browser | `src/client/{configure,painel}/*.ts` (ESM nativo → `dist/src/public/client/`); `src/public/` é HTML/CSS servido cru |
 | App Power Movie | `src/routes/tv-code.ts` + `src/utils/aftv-resolve.ts` (código para TV, AFTVnews via FlareSolverr); `src/routes/app-updates.ts` + `src/config/app-updates.ts` (atualização do app) |
 | Resolvers BR | `rust/crates/adom-resolvers` (Rust); não há mais resolver em TS (oráculo no `esm`) |

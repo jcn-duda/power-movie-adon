@@ -1,7 +1,6 @@
 //! Interrogatório de áudio do tail — porte de `src/providers/dub-audit.ts`
-//! (T3-L7a). O efeito `dub_audit` deixou de atravessar
-//! `POST /internal/search/effects`: a fila, a drenagem e as ESCRITAS moram
-//! aqui (as escritas em `dub_audit_writes`).
+//! (T3-L7a). A fila, a drenagem e as ESCRITAS moram aqui (as escritas em
+//! `dub_audit_writes`).
 //!
 //! O que NÃO mudou de lugar: a SELEÇÃO dos candidatos continua no núcleo
 //! (`adom_search::list_builder::effects`, `seeds.audit`) e viaja no payload do

@@ -8,9 +8,7 @@
  * da fila/marker/estado v3 que o Node ainda lê, e o `decideAutofetch` segue vivo
  * como oráculo dos testes do núcleo.
  */
-import { requireCore } from './rust-core.js';
 import type { NativeKvNapi } from './native-kv.js';
-import * as metrics from './metrics.js';
 
 // ---------------------------------------------------------------------------
 // Contrato napi (camelCase; o napi converte o snake_case do Rust)
@@ -238,113 +236,8 @@ export type AutofetchCapture = {
   seedsBlocked?: boolean;
 };
 
-/** Portões abertos: na seleção o TS ainda não avaliou lock/slot/obra/budget. */
-function openGates(): EnqueueGatesIn {
-  return {
-    isPaused: false,
-    isDead: false,
-    isCached: false,
-    markerActive: false,
-    lockAcquired: true,
-    slotAcquired: true,
-    obraCapGranted: true,
-    accountBlocked: false,
-    budgetGranted: true,
-  };
-}
-
-function toStreamIn(s: AutofetchRawStream): AutofetchStreamIn {
-  // O napi-rs só aceita `undefined` (campo omitido) para `Option`; `null`
-  // explícito falha a conversão — por isso a entrada é montada sem nulos.
-  const out: AutofetchStreamIn = {
-    infoHash: s.infoHash || null,
-    title: s.title || null,
-    name: s.name || null,
-    quality: s._quality || null,
-    seeders: s._seeders ?? null,
-    sizeBytes: s._size ?? null,
-    packBytes: s._packBytes ?? null,
-    isBr: Boolean(s._br),
-    isDubbed: Boolean(s._dubbed),
-    isDubClaim: Boolean(s._dubClaim),
-    isBankDub: Boolean(s._bankDub),
-    isLied: Boolean(s._lied),
-    isCached: false,
-    fromFallback: Boolean(s._fromFallback),
-    fallbackFetchable: Boolean(s._fallbackFetchable),
-    // Espelho do waiver do piso SEM emitir métrica (o runner já contou).
-    viable: !Boolean(s._seedFloorWaived),
-  };
-  for (const k of Object.keys(out) as (keyof AutofetchStreamIn)[]) {
-    if (out[k] === null) delete out[k];
-  }
-  return out;
-}
-
-function buildInput(c: AutofetchCapture): AutofetchInputNapi {
-  return {
-    streams: c.streams.map(toStreamIn),
-    options: {
-      // Omitido quando null: o napi-rs rejeita `null` explícito em `Option`.
-      ...(c.season == null ? {} : { season: c.season }),
-      minSeeders: Number(c.live.autoFetchMinSeeders) || 0,
-      ptFirst: Boolean(c.live.autoFetchSeedsPtFirst),
-      autoFetchMax: Number(c.live.autoFetchMax) || 0,
-      queueDepth: Number(c.queueDepth) || 0,
-      topSeedsMax: Number(c.live.autoFetchTopSeedsMax) || 0,
-      rareMax: Number(c.live.autoFetchRareMax) || 0,
-      rareThreshold: Number(c.live.autoFetchRareThreshold) || 0,
-      rareMaxSeeders: Number(c.live.autoFetchRareMaxSeeders) || 0,
-      autoFetchBr: Boolean(c.autoFetchBr),
-      adapterCacheCheck: Boolean(c.adapter?.cacheCheck),
-      adapterAutofetchSource: Boolean(c.adapter?.autofetchSource),
-      anyDubbed: Boolean(c.live.autoFetchAnyDubbed),
-      topSeeds: Boolean(c.live.autoFetchTopSeeds),
-      seedsBlocked: Boolean(c.seedsBlocked),
-    },
-    seedsPolicy: {
-      dubbedOnly: Boolean(c.policy.dubbedOnly),
-      cachedOnly: Boolean(c.policy.cachedOnly),
-      maxSizeGb: Number(c.policy.maxSizeGb) || 0,
-      seedsMaxGb: Number(c.policy.seedsMaxGb) || 0,
-      seedsMaxQuality: String(c.policy.seedsMaxQuality || ''),
-    },
-    gates: openGates(),
-    obraEntries: [],
-    pendingReservations: [],
-  };
-}
-
 /** Escolha do Rust já casada com a lista de streams viva da busca. */
 export type AutofetchPick<S> = {
   immediate: Array<{ stream: S; pool: string; rare: boolean; slotLimit?: number }>;
   queue: Array<{ stream: S; pool: string; rare?: boolean; slotLimit?: number }>;
 };
-
-/**
- * O Rust decide imediatos e fila. Lança se o napi lançar ou citar um hash que
- * não está na lista viva — nunca dispara um stream que a busca não conhece;
- * quem chama decide o que fazer com o erro (a busca segue sem candidato).
- */
-export function decideAutofetch<S extends AutofetchRawStream>(
-  capture: AutofetchCapture & { streams: S[] },
-): AutofetchPick<S> {
-  const byHash = new Map<string, S>();
-  for (const s of capture.streams) {
-    const h = String(s.infoHash || '').toLowerCase();
-    if (h && !byHash.has(h)) byHash.set(h, s);
-  }
-  metrics.count('rust.autofetch.calls');
-  const core = requireCore() as unknown as AutofetchCore;
-  const d = core.evaluateAutofetchCandidates(buildInput(capture));
-  const find = (hash: string): S => {
-    const s = byHash.get(String(hash || '').toLowerCase());
-    if (!s) throw new Error(`hash fora da lista viva: ${hash}`);
-    return s;
-  };
-  const slot = (n: number | null | undefined) => (n == null ? {} : { slotLimit: n });
-  return {
-    immediate: (d.immediates || []).map((c) => ({ stream: find(c.infoHash), pool: c.pool, rare: Boolean(c.rare), ...slot(c.slotLimit) })),
-    queue: (d.queue || []).map((c) => ({ stream: find(c.infoHash), pool: c.pool, rare: Boolean(c.rare), ...slot(c.slotLimit) })),
-  };
-}

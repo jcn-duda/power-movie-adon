@@ -121,7 +121,7 @@ pub async fn run(config: Config) -> Result<(), String> {
     // Donos nativos de efeito: o canal do Chupim e o warmer do RD nascem ANTES
     // do orquestrador porque o tail é construído junto com ele. Sem
     // `AUTOFETCH_WORKER=on` o handle é `prepared` e `RD_WARM` desligado devolve
-    // `None` — nos dois casos o efeito segue ao Node, como antes.
+    // `None` — nesses casos o tail conta o efeito sem dono ou rejeitado.
     // Freio do colhedor e do warmer: o `dispatch` marca AQUI (uma vez por
     // requisição do `/stream` nativo); os dois leem via `TrafficSense`.
     let stream_traffic = Arc::new(AtomicI64::new(0));
@@ -162,7 +162,7 @@ pub async fn run(config: Config) -> Result<(), String> {
         )
     });
     // O colhedor nasce DEPOIS do worker: o slot do handle é preenchido aqui,
-    // uma vez. Sem colhedor a sonda dirigida volta ao Node (o canal recusa).
+    // uma vez. Sem colhedor a sonda dirigida é recusada pelo canal.
     if let (Some(worker), Some(harvester)) = (autofetch.as_ref(), harvest.as_ref()) {
         worker.set_harvest(harvester.clone());
     }

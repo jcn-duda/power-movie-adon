@@ -1,6 +1,6 @@
 //! Rajada do canal do worker: com 64 vagas, 135 buscas em ~5 min (bench local
-//! de 2026-12-14) perderam 53 trabalhos do Chupim — canal cheio volta ao Node,
-//! que não executa mais nada desde o corte do TS.
+//! de 2026-12-14) recusaram 53 trabalhos do Chupim — o canal cheio conta como
+//! rejeição no tail, sem segundo executor no Node.
 
 use tokio::sync::mpsc;
 

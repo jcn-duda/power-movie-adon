@@ -18,7 +18,7 @@ import debrid from '../../src/debrid/index.js';
 import * as debridCommon from '../../src/debrid/common.js';
 import * as protectedHashes from '../helpers/pipeline-oracle/protected.js';
 import * as brResolvers from '../../src/br-resolvers.js';
-import { raceWithDeadline, remainingCheckBudget } from '../../src/utils/deadline.js';
+import { raceWithDeadline, remainingCheckBudget } from '../helpers/pipeline-oracle/deadline.js';
 import type { Stream } from '../../types/domain.js';
 
 // Helper to run code with temporary config modifications

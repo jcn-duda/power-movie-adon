@@ -2,12 +2,9 @@
 //! hoje (`autofetch`, `rd-warmer`, `dub-audit`, `br-probe`, `harvester`,
 //! `season_key`).
 //!
-//! O transporte é a rota interna `POST /internal/search/effects` (202,
-//! fire-and-forget) e os `kind`s são os que `src/routes/internal-search-effects.ts`
-//! valida. Este módulo só MONTA o payload; a seleção dos candidatos mora no
-//! build (`list_builder::effects`) e o ENFILEIRAMENTO (marker, fila, dedupe,
-//! kill-switch de cada subsistema) continua no Node — o mesmo desenho do
-//! `index-write`.
+//! A cauda do gateway consome o lote diretamente e registra os kinds sem dono.
+//! Este módulo só MONTA o payload; a seleção dos candidatos mora no build
+//! (`list_builder::effects`) e os consumidores nativos executam o trabalho.
 //!
 //! Cobertos nesta fatia (dados que o orquestrador nativo já tem):
 //!

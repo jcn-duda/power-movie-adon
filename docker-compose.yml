@@ -84,9 +84,7 @@ services:
       # do CÓDIGO é OFF de propósito — quem sobe a limpeza é o compose. Rollback
       # das varreduras: `off` (read-only) ou a imagem/commit anterior.
       DEBRID_AL_SWEEP_APPLY: "${DEBRID_AL_SWEEP_APPLY:-on}"
-      # O orquestrador nativo fala com o Node pelas rotas internas (loopback).
-      INTERNAL_SEARCH_URL: "http://127.0.0.1:7100"
-      # Tudo vive no mesmo container agora: loopback no lugar do DNS do Docker.
+      # O Node e os sidecars nativos compartilham loopback neste container.
       JACKETT_URL: http://127.0.0.1:9117
       PROWLARR_URL: http://127.0.0.1:9696
       BR_RESOLVERS_HOST: 127.0.0.1

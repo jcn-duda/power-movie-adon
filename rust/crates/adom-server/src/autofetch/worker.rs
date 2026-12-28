@@ -90,7 +90,7 @@ struct Inner {
     tx: Option<mpsc::Sender<Message>>,
     /// Colhedor nativo: nasce DEPOIS do worker em `proxy::run` (o colhedor
     /// precisa do orquestrador, que precisa do tail, que precisa deste handle).
-    /// O slot é preenchido uma vez pelo boot; vazio = `br_probe` volta ao Node.
+    /// O slot é preenchido uma vez pelo boot; vazio = `br_probe` é recusado.
     harvest: Arc<OnceLock<HarvestHandle>>,
 }
 

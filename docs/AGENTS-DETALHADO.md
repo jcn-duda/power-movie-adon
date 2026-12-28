@@ -225,8 +225,10 @@ nem versão implantada: confira esses estados separadamente no deploy.
 > **Nota F4.4 + R0–R8:** a descrição abaixo é a do pipeline **Node** que existiu
 > até o F4.4. Desde o corte, o `/stream` é do gateway Rust (`adom-server` →
 > `adom-search`, com SWR em `data/streams.db`); o Node responde 410 nele e
-> ficou com os efeitos (`/internal/search/effects`), a rota do sidecar
-> (`/internal/activity`), painel/config, autofetch e raspador (o feed de holds e as rotas `/internal/resolve/*` saíram em 2026-10-30; o fallback de metadados e a rota `POST /internal/search/meta` saíram no corte de 2026-10-31). As rotas
+> ficou com a rota do sidecar (`/internal/activity`), painel/config,
+> autofetch e raspador. A rota `/internal/search/effects` também foi removida
+> na Etapa 4: o tail nativo não faz POST ao Node, e efeitos sem dono nativo
+> são contabilizados localmente. (O feed de holds e as rotas `/internal/resolve/*` saíram em 2026-10-30; o fallback de metadados e a rota `POST /internal/search/meta` saíram no corte de 2026-10-31.) As rotas
 > `/internal/search/state|config|collect|index|index-write|fallback` e
 > `/internal/debrid/check` saíram; `GATEWAY=on`/`ROUTES_RUST=stream` são fixos
 > no `docker-compose.yml` e o entrypoint sempre sobe o gateway (7000, Node na
@@ -1242,8 +1244,9 @@ comportamento honesto de "não sei".
 **Warmer do Real-Debrid: o dono é o gateway (Fase 1, `4b640cbb`; fatia 1 da
 Fase 2, `b5b2fb8e`, 2026-10-29).** `src/providers/rd-warmer.ts` e
 `harvest-warmer.ts` saíram; `rdWarmer.start()`/timer local não existem e o kind
-`rd_warmer` é `nativeOnly` em `internal-search-effects.ts` (aceito na forma,
-somado em `nativeOnly`, sem executor; o lote sai com um `warn`). Quem aquece é
+`rd_warmer` era `nativeOnly` na antiga `internal-search-effects.ts` (aceito na
+forma, somado em `nativeOnly`, sem executor; o lote saía com um `warn`). A rota
+foi removida na Etapa 4; quem aquece é
 `rust/crates/adom-server/src/rd_warmer*.rs`: a régua do enqueue (score 80/40/5,
 melhor score por hash, top-10 por efeito, descarte pelo ledger `rdc:v2`, teto
 `DEBRID_RD_WARM_QUEUE_MAX`), a fila `rdq:v1:wq` e a quota `rdq:v1:hour` no
@@ -1828,10 +1831,12 @@ do Chupim já vão por ele (`kvSet`/`kvForget` na ponte), e o Node só espia
 `RUST_OWNED_PREFIXES` (`AUTOFETCH_NATIVE_PREFIXES`): o Node não os sobe no L1
 nem os grava/poda no SQLite — lê e escreve pela ponte (`native-kv.ts`; os
 consumidores são `autofetch.ts`, `autofetch-marker.ts`, `autofetch-keys.ts`).
-`pf:` (prefetch), `sup:` (represados) e os registros de obra (`o:`/`er:`)
-continuam no cache do Node; o namespace `autofetch` NÃO entra inteiro, senão
-`set`/`get` deles virariam no-op silencioso. `cache.clear()` e
-`clearNamespace('autofetch')` apagam os TRÊS prefixos nativos
+`pf:` (prefetch E+1), `sup:` (represados) e os registros de obra (`o:`/`er:`)
+também estão no KV nativo: o namespace `autofetch` entrou INTEIRO em
+`RUST_OWNED` (L6) — `pf:` é reservado pelo gateway
+(`rust/crates/adom-server/src/next_episode_prefetch.rs`), `sup:` é escrita e
+drenada no Rust e `o:`/`er:` não tocam o L1. `cache.clear()` e
+`clearNamespace('autofetch')` apagam o namespace inteiro
 (`clearAutofetchNative`) e o resto pelo `clearWhere`. O dado antigo do
 `cache.db` continua legível: é a MESMA tabela `cache`, a MESMA chave e o MESMO
 valor/TTL — só o transporte mudou, sem migração.
@@ -1911,8 +1916,8 @@ canal: `BR_PROBE`/`SEASON_KEY`/`AUTOFETCH_BATCH`. O corte do TS do Chupim foi
   `BR_PROBE`/`SEASON_KEY`/`AUTOFETCH_BATCH`; `Job.kind` viaja no canal
   (`enqueue.rs:46-57`, `tail_effects.rs:63-70`) e kind desconhecido vira
   `Skip("unknown-kind")`. `br_probe` sem colhedor é recusado no `submit`
-  (`mod.rs:99-101`) e segue ao Node — que, depois do corte do TS, não aceita mais
-  o kind: não fica na fila, mas também não é executado.
+  (`mod.rs:105-107`) e fica no `NativeTailEffects` como `Routed::Deferred` (conta em
+  `rejected`, sem transporte Node): não fica na fila, mas também não é executado.
 - **Sonda `br_probe`** — `probe_job::run` → `probe_step::{plan,execute}`: alvo
   index-only ∩ pt-BR, KV `autofetch:v3:probe:<sha256>`, `pending` só depois de a
   fila do colhedor confirmar; `BR_PROBE_TTL_S` lido a cada job e lease com piso
@@ -1966,12 +1971,13 @@ AllDebrid (`alldebrid-fallback-evict.ts`) saíram de `src/`;
 `services.autofetchRunner` saiu do registro de serviços e `evictFallbacks` saiu
 de `alldebrid.ts`. O método opcional do `DebridAdapter` fica **sem
 implementação de propósito**: `autofetch-evict.ts` lê a ausência e não tenta
-outra via, então nada é apagado por omissão. A ponte
-`/internal/search/effects` ficou com UM kind EXECUTADO, `harvester_enqueue`
-(`rd_warmer` foi para o gateway na fatia 1 da Fase 2); `rd_warmer` e os três de
-trabalho (`autofetch_batch`, `br_probe`, `season_key`) são aceitos na forma e
-somados em `nativeOnly`, sem executor do outro lado
-(`internal-search-effects.ts:51-53`, `:147-149`).
+outra via, então nada é apagado por omissão.
+**Registro histórico da ponte removida na Etapa 4:** antes dela,
+`/internal/search/effects` executava apenas `harvester_enqueue`
+(`rd_warmer` foi para o gateway na fatia 1 da Fase 2); `rd_warmer` e os três
+efeitos de trabalho (`autofetch_batch`, `br_probe`, `season_key`) eram aceitos
+e somados em `nativeOnly`, sem executor Node. A rota e o cliente Rust foram
+apagados; o tail atual usa `UnownedTailEffects` local, sem POST.
 
 Por que o corte pôde ser feito: o `docker-compose.yml` traz
 `AUTOFETCH_WORKER: "${AUTOFETCH_WORKER:-on}"` (o `.env` da VPS vence) e o laço nativo despacha os três
@@ -3333,7 +3339,7 @@ fire-and-forget) continua.
 | ~~`src/providers/magnet-bank-instant.ts`~~ | **Removido no R4.** Instantânea/reserva 📦 e a leitura do índice são nativas (`adom-search/orchestrator/fast_path.rs`, `index_source.rs`, `native_index.rs`) |
 | `test/helpers/pipeline-oracle/{debrid-instant-steps,episode-size,debrid-apply-types}.ts` | Etapas de debrid do pipeline congelado (complemento de ⚡ sem `cacheCheck`, anotação de tamanho, tipos do `applyDebrid`) — saíram de `src/providers/` em 2026-10-28: só o oráculo as consome desde a B4. O `dub-audit.ts` de produção saiu na T3-L7a (nativo em `adom-server/src/dub_audit.rs`) |
 | ~~`search-cache`/`search-orchestrator`/`stream-builder*`/`debrid-pipeline*`~~ | **Removidos no F4.4.** `applyDebrid`/`play-guard` vivem em `test/helpers/pipeline-oracle/` como oráculo congelado; a decisão de produção é do núcleo Rust |
-| ~~`src/providers/autofetch-{runner,candidates,batch,drain,recheck,settle,expired,terminal,index,lot-state,progress,season-index,seeds-pool,policy,gates,fallback}.ts`~~ | **Removidos na B4.** Cascata, fila, recheck, settle, pools, portões e sonda são do worker nativo (`adom-server/src/autofetch/`); a ponte `/internal/search/effects` ficou só com `harvester_enqueue` (o `rd_warmer` foi para o gateway na Fase 2 fatia 1). Ver "Corte do TS do Chupim" |
+| ~~`src/providers/autofetch-{runner,candidates,batch,drain,recheck,settle,expired,terminal,index,lot-state,progress,season-index,seeds-pool,policy,gates,fallback}.ts`~~ | **Removidos na B4.** Cascata, fila, recheck, settle, pools, portões e sonda são do worker nativo (`adom-server/src/autofetch/`). A antiga ponte `/internal/search/effects` foi removida na Etapa 4; o tail atual não encaminha efeitos ao Node. Ver "Corte do TS do Chupim" |
 | ~~`src/providers/br-probe.ts`~~ / ~~`src/debrid/alldebrid-fallback-evict.ts`~~ | **Removidos na B4.** A sonda é `autofetch/probe_job.rs` (`Job.kind = br_probe`) e a evicção de fallback é o passo nativo `evict_job.rs` |
 | `src/providers/autofetch-obra.ts` | Teto por obra (F2): reserva volátil + registro persistido por hash (pool/acceptedAt/título/br/dubbed/id) e `obraDigest` — a identidade segura que o marker novo da Fase 6 guarda |
 | `src/providers/autofetch-evict.ts` | **Só leitura da prova** BR-ready (`autofetch:v3:er:<digest>`), via `hasBrReady`, para o painel. A política e o executor saíram na B4 (passo nativo `evict_job.rs` + régua `evict_step.rs`, com os testes em `evict_job_tests*.rs`); o `adapter.evictFallbacks` ficou sem implementação de propósito, nada é apagado por omissão |

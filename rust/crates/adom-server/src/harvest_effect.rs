@@ -8,8 +8,8 @@
 //!
 //! O colhedor nasce DEPOIS do orquestrador (`harvest::spawn` recebe o
 //! orquestrador), por isso o handle chega por um slot preenchido no boot,
-//! como o do worker do Chupim. Slot vazio = colhedor desligado: o efeito
-//! segue ao Node, exatamente como antes.
+//! como o do worker do Chupim. Slot vazio = colhedor desligado: o efeito fica
+//! sem dono e é contado pelo destino final do tail.
 
 use std::sync::{Arc, OnceLock};
 
@@ -27,9 +27,9 @@ pub(crate) type HarvestSlot = Arc<OnceLock<HarvestHandle>>;
 pub(crate) enum HarvestOffer {
     /// Enfileiramento disparado em fundo (aceite ou dedupe é do colhedor).
     Spawned,
-    /// Payload fora da forma da rota admin: rejeitado, não vai ao Node.
+    /// Payload fora da forma da rota admin: rejeitado.
     Invalid,
-    /// Sem colhedor (slot vazio) ou sem runtime: segue ao Node, como antes.
+    /// Sem colhedor (slot vazio) ou sem runtime: fica sem dono.
     Unbound,
 }
 

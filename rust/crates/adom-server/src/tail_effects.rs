@@ -6,18 +6,16 @@
 //! - `dub_audit` — interrogatório de áudio, nativo desde a T3-L7a;
 //! - `autofetch_batch`, `br_probe` e `season_key` — trabalho do worker nativo do
 //!   Chupim: com o worker LIGADO o efeito vira um [`Job`](crate::autofetch)
-//!   publicado no canal ([`NativeWorkQueue`]); em `prepared` segue ao Node, como
-//!   sempre (a leva do flip é outra);
+//!   publicado no canal ([`NativeWorkQueue`]); em `prepared` fica sem dono;
 //! - `harvester_enqueue` — fila do colhedor deste processo
-//!   ([`harvest_effect`](crate::harvest_effect)); sem colhedor, segue ao Node;
+//!   ([`harvest_effect`](crate::harvest_effect)); sem colhedor, fica sem dono;
 //! - kinds com dono registrado por outro módulo ([`NativeEffectSink`], ex.
 //!   `rd_warmer`), que responde pelo próprio kill-switch;
-//! - todo o resto vai ao alvo de sempre (`NodeTailEffects`), na ordem em que
-//!   chegou.
+//! - efeitos sem consumidor nativo são contados e registrados como sem dono.
 //!
 //! Regra única: efeito com dono nativo só é consumido quando o dono está LIGADO
-//! **e** aceitou. Escopo de conta que não se deriva ou canal cheio NÃO somem —
-//! voltam ao Node na mesma posição e contam em `rejected` (log curto).
+//! **e** aceitou. Escopo de conta que não se deriva ou canal cheio contam em
+//! `rejected`; efeitos sem consumidor são contados e registrados como órfãos.
 //!
 //! Aqui também entra a ÚNICA porta da chave de debrid do worker nativo: o
 //! `encoded` do lote alimenta o cofre em RAM (`autofetch::vault`) ANTES de
@@ -25,8 +23,7 @@
 //! grava em KV, não loga e não serializa; sem `AUTOFETCH_WORKER=on` ele nem
 //! existe.
 //!
-//! A drenagem é fire-and-forget: a resposta do `/internal/search/effects` é
-//! 202 e o interrogatório nunca entra no caminho de quem pediu a lista.
+//! A drenagem é fire-and-forget e nunca entra no caminho de quem pediu a lista.
 
 use std::sync::Arc;
 
@@ -47,13 +44,44 @@ pub const BR_PROBE: &str = "br_probe";
 /// LRU de temporadas com pack pronto (`adapter_id` + `account`).
 pub const SEASON_KEY: &str = "season_key";
 
+/// Destino final dos efeitos sem dono no gateway. Não tenta encaminhá-los ao
+/// processo Node: conta o lote e registra apenas os kinds, sem payloads.
+pub(crate) struct UnownedTailEffects;
+
+impl TailEffects for UnownedTailEffects {
+    fn effects<'a>(&'a self, batch: EffectsBatch) -> RouteFuture<'a, EffectsResponse> {
+        Box::pin(async move {
+            let mut kinds = std::collections::BTreeMap::<String, usize>::new();
+            for effect in &batch.effects {
+                *kinds.entry(effect.kind.clone()).or_default() += 1;
+            }
+            if !kinds.is_empty() {
+                let summary = kinds
+                    .iter()
+                    .map(|(kind, count)| format!("{kind}×{count}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                eprintln!(
+                    "[effects] {} efeito(s) sem dono nativo, descartados: {summary}",
+                    batch.effects.len()
+                );
+            }
+            Ok(EffectsResponse {
+                ok: true,
+                accepted: batch.effects.len() as i64,
+                rejected: 0,
+            })
+        })
+    }
+}
+
 /// Dono de um `kind` que mora FORA deste arquivo (`rd_warmer`…). Quem registra
 /// é responsável pelo próprio kill-switch: aqui não se lê config alheia.
 pub(crate) trait NativeEffectSink: Send + Sync {
-    /// Entrega o efeito já montado (o mesmo payload que iria ao Node) e o
+    /// Entrega o efeito já montado e o
     /// escopo `adapter:sha256(chave)` derivado do `encoded` da busca. Sem
-    /// escopo o efeito NÃO é entregue aqui: volta ao Node (`Deferred`).
-    /// `true` só quando o sink assumiu o efeito; `false` mantém a entrega no Node.
+    /// escopo o efeito é recusado (`Deferred`).
+    /// `true` só quando o sink assumiu o efeito; `false` registra a recusa.
     fn offer(&self, kind: &str, payload: &Value, scope: Option<&str>) -> bool;
 }
 
@@ -64,15 +92,15 @@ pub(crate) trait NativeEffectSink: Send + Sync {
 /// injeta um gravador. A montagem do `Job` fica com o dono do canal porque o
 /// tipo dele não atravessa a fronteira do módulo.
 pub(crate) trait NativeWorkQueue: Send + Sync {
-    /// `false` = worker em `prepared` (ou sem laço): o efeito é do Node.
+    /// `false` = worker em `prepared` (ou sem laço): o efeito fica sem dono.
     fn enabled(&self) -> bool;
     /// `false` = canal ausente/cheio (ou kind sem consumidor): quem publica
-    /// decide (aqui, volta ao Node). O `kind` viaja porque o laço despacha por
+    /// decide (aqui, marca como recusado). O `kind` viaja porque o laço despacha por
     /// ele — sem isso sonda e season cairiam no lote de debrid.
     fn submit(&self, kind: &str, scope: &str, payload: &Map<String, Value>) -> bool;
 }
 
-/// Intercepta os efeitos com dono nativo e delega o resto ao Node.
+/// Intercepta os efeitos com dono nativo e conta os que não têm dono.
 pub struct NativeTailEffects {
     rest: Arc<dyn TailEffects>,
     audit: Arc<DubAudit>,
@@ -82,7 +110,7 @@ pub struct NativeTailEffects {
     worker: Option<Arc<dyn NativeWorkQueue>>,
     /// Donos registrados por outros módulos, na ordem de registro.
     sinks: Vec<(&'static str, Arc<dyn NativeEffectSink>)>,
-    /// Colhedor nativo (`harvester_enqueue`); `None` = efeito segue ao Node.
+    /// Colhedor nativo (`harvester_enqueue`); `None` = efeito fica sem dono.
     harvest: Option<HarvestSlot>,
 }
 
@@ -145,8 +173,8 @@ impl NativeTailEffects {
             };
         }
 
-        // Pedido ao colhedor: a fila é deste processo, então não há salto ao
-        // Node (que só o devolvia à admin 8711). Sem colhedor, segue ao Node.
+        // Pedido ao colhedor: a fila é deste processo. Sem colhedor, fica sem
+        // dono e será contado pelo destino final.
         if effect.kind == HARVESTER_ENQUEUE {
             if let Some(slot) = self.harvest.as_ref() {
                 match harvest_effect::offer(slot, &effect.payload) {
@@ -163,13 +191,13 @@ impl NativeTailEffects {
             return Routed::Forward;
         }
 
-        // Trabalho do Chupim: só sai do Node com o worker LIGADO. Em `prepared`
-        // o caminho é o de hoje, inclusive para o pool da sonda.
+        // Trabalho do Chupim: só é consumido com o worker LIGADO. Em `prepared`
+        // fica sem dono e será contado pelo destino final.
         if is_work_kind(&effect.kind) {
             if let Some(queue) = self.worker.as_deref().filter(|queue| queue.enabled()) {
                 let Some(scope) = self.scope_for(&effect.payload, encoded) else {
                     eprintln!(
-                        "[effects] {} sem escopo de conta; segue ao Node",
+                        "[effects] {} sem escopo de conta; não foi consumido",
                         effect.kind
                     );
                     return Routed::Deferred;
@@ -177,23 +205,19 @@ impl NativeTailEffects {
                 if queue.submit(&effect.kind, &scope, &effect.payload) {
                     return Routed::Native;
                 }
-                // O Node só conta em `nativeOnly`: este trabalho NÃO roda.
-                eprintln!(
-                    "[effects] {} PERDIDO: canal do worker cheio (o Node não executa)",
-                    effect.kind
-                );
+                // A recusa entra na contagem de rejeições do lote.
+                eprintln!("[effects] {} recusado: canal do worker cheio", effect.kind);
                 return Routed::Deferred;
             }
         }
 
-        // Donos registrados por outro módulo (`rd_warmer` diante do Node). A
+        // Donos registrados por outro módulo (`rd_warmer`). A
         // chave do serviço não viaja no payload: o escopo sai do cofre, que é
-        // a mesma leitura de `dk` do `/resolve`. Sem escopo, o efeito segue ao
-        // Node (nunca se perde por falta de credencial local).
+        // a mesma leitura de `dk` do `/resolve`. Sem escopo, é recusado.
         if let Some((_, sink)) = self.sinks.iter().find(|(kind, _)| *kind == effect.kind) {
             let Some(scope) = self.scope_for(&effect.payload, encoded) else {
                 eprintln!(
-                    "[effects] {} sem escopo de conta; segue ao Node",
+                    "[effects] {} sem escopo de conta; não foi consumido",
                     effect.kind
                 );
                 return Routed::Deferred;
@@ -231,12 +255,11 @@ impl NativeTailEffects {
 
 /// Destino de um efeito do lote.
 enum Routed {
-    /// Consumido aqui: nada vai ao Node.
+    /// Consumido aqui: nada segue ao destino final.
     Native,
-    /// Sem dono nativo ligado: segue ao Node, como hoje.
+    /// Sem dono nativo: segue ao destino final para contagem.
     Forward,
-    /// Tinha dono e o dono recusou (sem escopo ou canal cheio): volta ao Node,
-    /// porque trabalho não se perde em silêncio.
+    /// Tinha dono e o dono recusou (sem escopo ou canal cheio).
     Deferred,
     /// Forma inválida: rejeitado sem ir a lugar nenhum.
     Rejected,
@@ -258,11 +281,7 @@ impl TailEffects for NativeTailEffects {
                 match self.route(&effect, &batch.encoded) {
                     Routed::Native => accepted += 1,
                     Routed::Forward => rest.push(effect),
-                    // Segue ao Node: o aceite dele entra na conta ao lado.
-                    Routed::Deferred => {
-                        rejected += 1;
-                        rest.push(effect);
-                    }
+                    Routed::Deferred => rejected += 1,
                     Routed::Rejected => rejected += 1,
                 }
             }

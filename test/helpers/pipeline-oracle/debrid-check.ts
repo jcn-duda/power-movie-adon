@@ -7,7 +7,7 @@
 import { opts } from '../../../src/runtime.js';
 import config from '../../../src/config.js';
 import { accountScope } from '../../../src/utils/request-key.js';
-import { raceWithDeadline } from '../../../src/utils/deadline.js';
+import { raceWithDeadline } from './deadline.js';
 import { isRateLimitError } from '../../../src/debrid/common.js';
 import { davailState, magnetState, type DavailFlag } from '../../../src/utils/debrid-state-native.js';
 import { isSupportedHash } from '../../../src/utils/magnetdb-counts.js';

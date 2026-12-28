@@ -11,8 +11,8 @@
 // golden `rust/golden/autofetch-evict-step.jsonl` (régua pura).
 //
 // O que SOBREVIVE é a evidência do EVENTO `ready`: a chave
-// `autofetch:v3:er:<digest>` é escrita pelo passo nativo (e por
-// `noteBrReadyNative`, ponte) e LIDA aqui pelo painel, que mostra por obra se o
+// `autofetch:v3:er:<digest>` é escrita pelo passo nativo e LIDA aqui pelo
+// painel, que mostra por obra se o
 // BR já ficou pronto. `hasBrReady` é o único consumidor público restante
 // (`src/providers/autofetch-obra-summary.ts:75`).
 

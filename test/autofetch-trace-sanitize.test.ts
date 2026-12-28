@@ -14,7 +14,7 @@ import * as autofetchTrace from '../src/utils/autofetch-trace.js';
 import { prefix } from '../src/utils/cache-keys.js';
 import { obraSummaries } from '../src/providers/autofetch-obra-summary.js';
 import { kvForget } from '../src/utils/native-kv.js';
-import { commitObraNative, noteBrReadyNative } from '../src/utils/autofetch-state-native.js';
+import { commitObraNative, noteBrReadyNative } from './helpers/pipeline-oracle/autofetch-state-native.js';
 import {
   createStreamTrace, sanitizeTraceLabel, setTraceChupim, STREAM_TRACE_CHUPIM_MAX,
 } from '../src/utils/stream-trace.js';

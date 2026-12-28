@@ -2,8 +2,7 @@
 //!
 //! A COLETA é 100% nativa (`adom-sources`): Jackett, Prowlarr, Torrentio,
 //! BLUDV e Mico. Metadados também são nativos (`NativeMetaSource`) desde o
-//! corte de 2026-10-31; do Node só ficaram os efeitos da cauda
-//! (`POST /internal/search/effects`, `InternalSearchClient` / `NodeRoutes`).
+//! corte de 2026-10-31; efeitos sem dono são contados no próprio gateway.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,8 +13,7 @@ use http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CONTENT_TYPE, HOST, USER_AGENT};
 use http::{HeaderMap, Method, Request, Response, StatusCode};
 
 use adom_search::orchestrator::{
-    AdapterDebridFactory, Collector, CompositeCollector, NodeRoutes, NodeTailEffects, Orchestrator,
-    StreamRequest,
+    AdapterDebridFactory, Collector, CompositeCollector, Orchestrator, StreamRequest,
 };
 use adom_search::{MemorySwrStore, StreamResponse, SwrStore};
 use adom_store::StreamsStore;
@@ -96,14 +94,15 @@ fn open_stream_stores_at(path: &Path) -> StreamStores {
 }
 
 /// Monta o orquestrador de produção: store SWR compartilhado, coletores
-/// NATIVOS e debrid com reserva Node.
+/// NATIVOS e debrid com ledger RD e holds nativos.
 ///
 /// Falha de boot: se NENHUMA fonte nativa montar, devolve `Err` — o gateway
 /// recusa subir em vez de responder lista vazia para sempre. Fonte que falha
 /// sozinha loga `[search] <fonte> nativa indisponível` e fica fora (reduz
 /// resultado, nunca derruba a busca). Metadados são SÓ nativos (o fallback Node
 /// saiu no passo 2 do corte — `docs/superpowers/plans/2026-10-31-corte-fallback-meta.md`);
-/// os efeitos de cauda continuam no Node quando as rotas existem.
+/// os efeitos de cauda são do próprio gateway: `NativeTailEffects` executa os
+/// donos nativos e `UnownedTailEffects` conta/descarta os órfãos, sem rota Node.
 pub fn build_orchestrator_from(
     stores: StreamStores,
     autofetch: Option<crate::autofetch::AutofetchHandle>,
@@ -132,36 +131,23 @@ pub fn build_orchestrator_from(
         Arc::new(CompositeCollector::new(native))
     };
     orch = orch.with_collector(collector).with_usenet_collector(usenet);
-    match NodeRoutes::from_env() {
-        Some(routes) => {
-            let routes = Arc::new(routes);
-            // T3-L7a: o `dub_audit` passou a ser executado AQUI (fila + veredito
-            // nativos, com as escritas em `mag`/`idx`/`adprot`/`streams`). O
-            // alvo abaixo só recebe os efeitos que ainda são do Node.
-            let audit = Arc::new(DubAudit::new(
-                DubAuditConfig::from_env(),
-                Arc::new(DebridPlay::new()),
-                Arc::new(NativeWrites::from_env(streams.clone())),
-            ));
-            // Donos nativos: o Chupim (canal) e o warmer do RD (sink). Sem os
-            // dois, o efeito segue ao Node — o comportamento de antes.
-            let mut tail =
-                NativeTailEffects::new(Arc::new(NodeTailEffects::new(routes.clone())), audit);
-            if let Some(warmer) = warmer {
-                tail = tail.with_sink(crate::rd_warmer::RD_WARMER, warmer);
-            }
-            if let Some(autofetch) = autofetch {
-                tail = tail.with_queue(Arc::new(autofetch));
-            }
-            tail = tail.with_harvest(harvest);
-            orch = orch.with_tail(Arc::new(tail)).with_internal_routes(routes);
-        }
-        None => {
-            eprintln!("[gateway] sem rotas Node — tail indisponível");
-        }
+    // O gateway executa efeitos com dono nativo e registra os restantes como
+    // sem dono; a busca não depende de rota ou processo Node.
+    let audit = Arc::new(DubAudit::new(
+        DubAuditConfig::from_env(),
+        Arc::new(DebridPlay::new()),
+        Arc::new(NativeWrites::from_env(streams.clone())),
+    ));
+    let mut tail = NativeTailEffects::new(Arc::new(crate::tail_effects::UnownedTailEffects), audit);
+    if let Some(warmer) = warmer {
+        tail = tail.with_sink(crate::rd_warmer::RD_WARMER, warmer);
     }
-    // Metadados são SÓ nativos (passo 2 do corte): o nativo responde sozinho e
-    // não há mais Node de fallback. O `routes` acima segue só para os efeitos.
+    if let Some(autofetch) = autofetch {
+        tail = tail.with_queue(Arc::new(autofetch));
+    }
+    tail = tail.with_harvest(harvest);
+    orch = orch.with_tail(Arc::new(tail));
+    // Metadados são SÓ nativos (passo 2 do corte): não há fallback Node.
     if let Some(meta) = stream_meta::native_source() {
         orch = orch.with_meta(meta);
     }

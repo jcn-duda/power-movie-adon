@@ -2,9 +2,8 @@
 //! efeitos de fio que ele emite.
 //!
 //! Quando a leitura do índice migra para o Rust, a EMISSÃO destes efeitos sai
-//! do Node junto com ela: `POST /internal/search/effects` é o transporte (202,
-//! fire-and-forget) e o handler continua sendo o dono das filas
-//! (`harvestQueue`, `requestBrProbe`). Este módulo só DECIDE e MONTA o payload;
+//! do Node junto com ela: a cauda do gateway entrega o lote aos consumidores
+//! nativos. Este módulo só DECIDE e MONTA o payload;
 //! as regras puras de BR-gap vivem em `adom_core::br_gap`.
 //!
 //! A ordem dos motivos é a do TS: `miss` (índice vazio), `gap` (não cobre ou é
@@ -50,7 +49,7 @@ impl FollowUpKind {
         }
     }
 
-    /// Forma comparável com o `effects` que a rota Node devolve.
+    /// Forma serializada do efeito para a decisão e o sink nativos.
     pub fn as_json(self) -> Value {
         match self.reason() {
             Some(reason) => json!({"kind": "harvester_enqueue", "reason": reason}),

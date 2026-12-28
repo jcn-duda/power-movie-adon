@@ -216,8 +216,8 @@ impl Orchestrator {
     /// partir do `full` (lote pós-completion, com a via rápida mesclada e o que
     /// a varredura pt-BR acrescentou).
     ///
-    /// - gate é `MAGNET_BANK`, **não** `EFFECTS_RUST`: efeito é fila do Node,
-    ///   captura é acervo — desligar os efeitos não pode congelar o banco;
+    /// - gate é `MAGNET_BANK`, **não** `EFFECTS_RUST`: captura é acervo; a
+    ///   desativação dos efeitos de cauda não pode congelar o banco;
     /// - `changed == false` NÃO dispensa a captura: o lote é o mesmo da 1ª
     ///   build e continua sendo a ÚNICA observação daquela busca;
     /// - `source` VAZIO de propósito: o grupo (`indexer || tracker`) sai do
@@ -244,8 +244,9 @@ impl Orchestrator {
     }
 
     /// Efeitos de cauda: `dub_audit` + warmer (decididos na passada mais nova)
-    /// e o episódio seguinte da série com play. `EFFECTS_RUST` default ON no
-    /// `from_env` (`off` é o rollback) — o Node só executa as filas.
+    /// e o episódio seguinte da série com play. `EFFECTS_RUST` controla a
+    /// emissão local; efeitos sem consumidor nativo são contabilizados pelo
+    /// sink local, sem encaminhamento HTTP ao Node.
     /// Fire-and-forget: quem já recebeu a lista não depende disto, e falha só
     /// vira log.
     async fn emit_effects(
@@ -280,7 +281,10 @@ impl Orchestrator {
             .await
         {
             Ok(resp) if resp.rejected > 0 => {
-                eprintln!("[search] effects: {} rejeitado(s) pelo Node", resp.rejected)
+                eprintln!(
+                    "[search] effects: {} rejeitado(s) pelo sink local",
+                    resp.rejected
+                )
             }
             Ok(_) => {}
             Err(err) => eprintln!("[search] effects falhou: {err}"),

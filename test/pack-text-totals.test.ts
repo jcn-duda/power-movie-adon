@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { annotateEpisodeSizes, streamSizeLabel } from './helpers/pipeline-oracle/episode-size.js';
-import { recordFileSizes, clearFileSizes } from '../src/debrid/file-sizes.js';
+import { recordFileSizes, clearFileSizes } from './helpers/pipeline-oracle/file-sizes.js';
 import type { Stream } from '../types/domain.js';
 
 const GB = 1024 ** 3;

@@ -16,16 +16,23 @@ interpolação `${AUTOFETCH_WORKER:-on}` do `docker-compose.yml:68`, que o `.env
 da VPS vence — só o literal `on` liga (`mod.rs:128-130`). No Node ficam as
 PONTES e os LEITORES (painel, `markerActive`, `adsub`/`adprot`), não a gravação:
 o marker com `obra` e o registro F2 `autofetch:v3:o:<digest>` também nascem no
-ACEITE NATIVO (`enqueue.rs:299-316`, `enqueue_obra.rs:294-295`), e `pf:` não tem
-escritor nenhum. Rollback = imagem/commit anterior: `AUTOFETCH_WORKER=off`
-desliga o Chupim e o efeito de trabalho morre na rota do Node (só conta em
-`nativeOnly`).
+ACEITE NATIVO (`enqueue.rs:299-316`, `enqueue_obra.rs:294-295`). O `pf:` é
+reserva do prefetch E+1 no `NativeKv`, escrita pelo gateway
+(`next_episode_prefetch.rs` via `put_json_if_absent`), não pelo L1 do Node.
+Rollback = imagem/commit anterior: `AUTOFETCH_WORKER=off` desliga o Chupim e o
+efeito de trabalho morre no destino sem dono do gateway (`UnownedTailEffects`:
+conta e descarta, sem transporte Node).
 
 ## Quando usar
 
 - Ao mexer em seleção de candidatos, holds/markers, fila, recheck/settle.
 - Ao revisar detecção de torrent morto (`torrentStatus`), stall/dead streak,
-  season fill (o prefetch E+1 morreu com o TS).
+  season fill e prefetch E+1. O prefetch TS saiu no corte B4; o HEAD `07d1b894`
+  reintroduziu o nativo desligado por default (`DEBRID_PREFETCH_NEXT_EP=false`),
+  disparado após GET de série em 302 apenas com `AUTOFETCH_WORKER=on`, `ab=0`
+  vetando e `cacheCheck` honesto; a agenda roda em background
+  (`resolve_prefetch`/`next_episode_prefetch`) e reserva `autofetch:v3:pf:` no
+  `NativeKv` (TTL 43200 s), sem L1 do Node.
 
 ## Arquivos-âncora
 

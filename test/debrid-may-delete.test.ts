@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 process.env.CACHE_PERSIST = 'false';
 
-const { mayDeleteHash } = await import('../src/utils/rust-debrid-clean.js');
+const { mayDeleteHash } = await import('./helpers/pipeline-oracle/rust-debrid-clean.js');
 
 test('só apaga com inventário carregado, hash novo e sem proteção', () => {
   const bits = [false, true];

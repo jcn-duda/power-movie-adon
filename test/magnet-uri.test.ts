@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { sanitizeMagnet, defaultMagnet } from '../src/utils/magnet-uri.js';
+import { sanitizeMagnet, defaultMagnet } from './helpers/pipeline-oracle/magnet-uri.js';
 
 const HASH_A = 'a'.repeat(40);
 const HASH_B = 'b'.repeat(40);

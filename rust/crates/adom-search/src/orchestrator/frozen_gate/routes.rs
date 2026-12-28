@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::internal_types::{EffectsRequest, EffectsResponse, MetaRequest, MetaResponse};
+use crate::internal_types::{MetaRequest, MetaResponse};
 use crate::orchestrator::collect::{CollectBatch, CollectJob, Collector};
-use crate::orchestrator::internal_routes::{InternalRoutes, MetaRoutes, RouteFuture};
+use crate::orchestrator::internal_routes::{FallbackRoutes, MetaRoutes, RouteFuture};
 use crate::orchestrator::live_state::LiveBatchState;
 use crate::raw_item::raw_item_from_value;
 
@@ -104,17 +104,7 @@ impl MetaRoutes for FrozenRoutes {
     }
 }
 
-impl InternalRoutes for FrozenRoutes {
-    fn effects<'a>(&'a self, _req: EffectsRequest) -> RouteFuture<'a, EffectsResponse> {
-        Box::pin(async {
-            Ok(EffectsResponse {
-                ok: true,
-                accepted: 0,
-                rejected: 0,
-            })
-        })
-    }
-
+impl FallbackRoutes for FrozenRoutes {
     fn fallback_injected<'a>(&'a self) -> RouteFuture<'a, Option<Vec<Value>>> {
         Box::pin(async move { Ok(self.fallback.clone()) })
     }

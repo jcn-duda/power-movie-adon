@@ -7,7 +7,7 @@
 import config from '../../../src/config.js';
 import * as metrics from '../../../src/utils/metrics.js';
 import * as log from '../../../src/utils/logger.js';
-import { retrySuppressedNative } from '../../../src/utils/autofetch-state-native.js';
+import { retrySuppressedNative } from './autofetch-state-native.js';
 import { forgetSuppressed, listSuppressed } from '../../../src/providers/autofetch-suppressed.js';
 import type { DebridAdapter } from '../../../types/domain.js';
 

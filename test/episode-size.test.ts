@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import * as cache from '../src/utils/cache.js';
 import { annotateEpisodeSizes, packHashesMissingFiles, streamTitleBytes, streamSizeLabel } from './helpers/pipeline-oracle/episode-size.js';
-import { recordFileSizes, peekFileSizes, clearFileSizes } from '../src/debrid/file-sizes.js';
+import { recordFileSizes, peekFileSizes, clearFileSizes } from './helpers/pipeline-oracle/file-sizes.js';
 import { kvKeys, kvRemaining } from '../src/utils/native-kv.js';
 import { prefix } from '../src/utils/cache-keys.js';
 import * as torbox from './helpers/pipeline-oracle/debrid-bodies/torbox-http.js';

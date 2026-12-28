@@ -6,7 +6,7 @@
 // congelado continua precisando dos TRÊS efeitos que os testes medem, e este
 // módulo os produz só com peças que SOBREVIVEM ao corte:
 //
-//   seleção  → `decideAutofetch` (`src/utils/rust-autofetch.ts`), o MESMO lote
+//   seleção  → `decideAutofetch` (oráculo local), o MESMO lote
 //              nativo que o runner consumia: nenhuma cascata/pool é reescrita
 //              aqui — o oráculo continua medindo a decisão do NÚCLEO;
 //   posse    → `src/debrid/protected.ts` (`hold`/`release`/`protectBr`): o hold
@@ -58,7 +58,8 @@ import {
   hasCachedBrDubbed,
   isAutofetchTargetQuality,
 } from './autofetch-ranking.js';
-import { decideAutofetch, type AutofetchPick } from '../../../src/utils/rust-autofetch.js';
+import { decideAutofetch } from './rust-autofetch.js';
+import type { AutofetchPick } from '../../../src/utils/rust-autofetch.js';
 import * as autofetch from '../../../src/providers/autofetch.js';
 import * as accountGate from './autofetch-account-gate.js';
 import * as held from './protected.js';

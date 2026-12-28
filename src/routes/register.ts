@@ -3,7 +3,6 @@ import { makePublicHandlers } from './public.js';
 import { makeDiagnosticHandlers } from './diagnostics.js';
 import { makeMagnetBankTransferHandlers } from './magnet-bank-transfer.js';
 import { registerInternalActivity } from './internal-activity.js';
-import { registerInternalSearchEffects } from './internal-search-effects.js';
 import { originOf } from './origin.js';
 import { makeTvCodeHandlers } from './tv-code.js';
 import { createAftvResolver } from '../utils/aftv-resolve.js';
@@ -79,11 +78,8 @@ function registerRoutes(app: express.Express, services: AppServices, addonInterf
   // O `/internal/crawl-result` saiu na T3-L3: a ingestão da página é nativa no
   // sidecar (o motor grava no processo e nada é postado para cá).
   registerInternalActivity(app, services);
-  // Efeitos internos da busca (F1.1): o orquestrador Rust pede o lote por aqui
-  // DEPOIS do collect. Igual às anteriores, sem config. Metadados, índice e
-  // banco de magnets são NATIVOS (corte do fallback de 2026-10-31): a rota
-  // `/internal/search/meta` saiu com o `internal-search.ts`.
-  registerInternalSearchEffects(app, services);
+  // A rota de efeitos internos da busca foi removida: os efeitos sem dono
+  // nativo são contados e registrados pelo gateway.
   // Sem rota de holds nem de resolve/facts: os fatos de limpeza da AllDebrid
   // (hold do autofetch, `knownBefore`, `adprot`) e o `held` do play são
   // calculados pelo gateway (`al_cleanup_facts`, `resolve_bridge`). O `/resolve`

@@ -24,7 +24,7 @@ import debridCheck from './debrid-check.js';
 import { accountScope } from '../../../src/utils/request-key.js';
 import { signResolve } from '../../../src/utils/sign.js';
 import { prefix, opts } from '../../../src/runtime.js';
-import { remainingCheckBudget } from '../../../src/utils/deadline.js';
+import { remainingCheckBudget } from './deadline.js';
 import * as autofetch from '../../../src/providers/autofetch.js';
 // Ledger RD: escrita e leitura de paridade simuladas aqui (a produção é do gateway).
 import * as rdLedger from './rd-ledger.js';

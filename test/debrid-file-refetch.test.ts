@@ -14,7 +14,7 @@ import * as runtime from '../src/runtime.js';
 import * as metrics from '../src/utils/metrics.js';
 import { accountScope } from '../src/utils/request-key.js';
 import { bodies as alldebridBodies } from './helpers/pipeline-oracle/debrid-bodies/alldebrid.js';
-import { peekFileSizes, clearFileSizes } from '../src/debrid/file-sizes.js';
+import { peekFileSizes, clearFileSizes } from './helpers/pipeline-oracle/file-sizes.js';
 import { withDebrid, inventario, soltaInventario } from './helpers/alldebrid-mock.js';
 import type { DebridAdapter } from '../types/domain.js';
 

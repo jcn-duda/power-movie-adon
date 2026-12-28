@@ -16,12 +16,8 @@
 # (`autofetch/boot.rs::production_factory`, injetada em `boot.rs:103-106`); sem
 # ela — `HttpClient` do debrid que não abriu, `Build::new` falhando, KV do
 # `cache.db` inacessível, trava fora do literal `on` — o worker fica
-# `phase:"prepared"` e TODO efeito de trabalho segue ao Node
-# (`rust/crates/adom-server/src/tail_effects.rs:136-156`). Depois do corte do TS
-# do Chupim (leva B4) o Node NÃO executa mais esses kinds: a rota
-# `/internal/search/effects` não executa nenhum kind (só valida a forma e conta
-# em `nativeOnly`), então o lote morre — `prepared` deixou de significar "segundo dono" e
-# virou trabalho perdido. No log de boot os dois
+# `phase:"prepared"`; o destino final do tail conta e registra os kinds sem
+# dono, sem encaminhá-los ao Node. No log de boot os dois
 # estados são indistinguíveis (nenhum canal é criado em `prepared`), então
 # "subiu" passaria por "ligado". Esta sonda separa os casos.
 #

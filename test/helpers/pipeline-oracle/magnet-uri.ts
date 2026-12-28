@@ -17,7 +17,7 @@
  *   2048 bytes, com o `dn=` truncado por code point.
  * - Devolve `null` se o resultado equivale ao `defaultMagnet(hash)`.
  */
-import { nativeCore } from './native-core.js';
+import { nativeCore } from '../../../src/utils/native-core.js';
 
 /** Funções de magnet no `.node` (camelCase do napi-rs). */
 type MagnetCore = {

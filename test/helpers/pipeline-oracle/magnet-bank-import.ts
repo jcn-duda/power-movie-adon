@@ -1,5 +1,6 @@
 // Oráculo congelado do lado IMPORT da transferência do banco de magnets.
-// Saiu de `src/utils/magnet-bank-transfer.ts` no commit eeb02b94 (branch rust):
+// As constantes de formato saíram de `src/utils/magnet-bank-transfer.ts` no
+// commit eeb02b94 (branch rust) e ficam aqui, só para o contrato de teste:
 // a régua TS do import saiu do src/ porque quem mescla/grava o acervo hoje é o
 // gateway (`POST /magnet-bank/import` na admin 8711, `adom-store::
 // magnet_bank_import`) — a rota Node só spoola o arquivo descompactado e
@@ -7,8 +8,7 @@
 // continuar exigindo a mesma validação e a mesma mescla. O lado EXPORT também
 // é do gateway desde o corte da família TS (`GET /magnet-bank/export` na
 // admin, `adom-store::magnet_bank_export`); o formato do arquivo
-// (`TRANSFER_FORMAT`/`TRANSFER_VERSION`) é importado do módulo vivo — é o
-// contrato do arquivo NDJSON, não parte congelada. As linhas tipadas eram de
+// o teste mantém localmente apenas o literal do formato NDJSON. As linhas tipadas eram de
 // `src/utils/magnet-bank-rows.js` e agora moram aqui (a família saiu).
 //
 // Para que serve: o `magnets.db` é acervo PERMANENTE — o que o site derrubado

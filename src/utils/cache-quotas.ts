@@ -133,7 +133,7 @@ export const QUOTAS: Readonly<Record<string, number>> = Object.freeze({
   // entrada fica em ~0,5–4 KB (13 filmes numa filmografia, 30 episódios numa
   // temporada), então 3.000 ≈ 12 MB no pior caso. Persistir é o motivo do
   // namespace: em memória, cada restart zerava a lista. Desde então o dono é o
-  // KV nativo (`file-sizes.ts`), não o L1 do Node; a cota segue como teto de
+  // KV nativo (`fsz`/`tsz`), não o L1 do Node; a cota segue como teto de
   // referência do namespace.
   fsz: 3000,
   // Tamanho total do torrent por hash (`tsz:v1`, 2026-09-20): um número por

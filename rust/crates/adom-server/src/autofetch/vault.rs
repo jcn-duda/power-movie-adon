@@ -2,7 +2,7 @@
 //! credencial, `docs/autofetch-worker-credential-gate.md`).
 //!
 //! O worker roda fora de qualquer requisição e não tem o `RuntimeContext` do
-//! Node. A chave chega pelo `encoded` que JÁ viaja no `EffectsBatch`
+//! Node. A chave chega pelo `encoded` que viaja no lote de efeitos nativo
 //! (`tail_effects.rs`), é decodificada com o MESMO caminho do `/resolve`
 //! (`resolve_native::debrid_config`) e guardada aqui por `adapter:conta`, onde
 //! `conta` é o `accountScope` (`adom_core::account_scope`, `sha256` da chave).

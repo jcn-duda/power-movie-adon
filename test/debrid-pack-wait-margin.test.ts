@@ -17,8 +17,8 @@ import debrid from '../src/debrid/index.js';
 import debridCheck from './helpers/pipeline-oracle/debrid-check.js';
 import * as runtime from '../src/runtime.js';
 import * as metrics from '../src/utils/metrics.js';
-import { raceWithDeadline } from '../src/utils/deadline.js';
-import { peekFileSizes, clearFileSizes, recordFileSizes } from '../src/debrid/file-sizes.js';
+import { raceWithDeadline } from './helpers/pipeline-oracle/deadline.js';
+import { peekFileSizes, clearFileSizes, recordFileSizes } from './helpers/pipeline-oracle/file-sizes.js';
 import { withDebrid } from './helpers/alldebrid-mock.js';
 import type { DebridAdapter } from '../types/domain.js';
 

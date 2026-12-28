@@ -4,7 +4,7 @@ O interrogatório de áudio era o último efeito de cauda que **executava no Nod
 o Rust decidia os candidatos, montava o `kind: "dub_audit"` e o handler
 `POST /internal/search/effects` chamava `queueDubAudit` → `runDubAudit`
 (`src/providers/dub-audit.ts`). Desde a T3-L7a o gateway executa o efeito
-inteiro; o `kind` **não atravessa mais a rota** e o arquivo TS foi apagado.
+inteiro; na Etapa 4 a rota e o cliente Node foram removidos.
 
 O que **não** mudou: a **seleção** continua no núcleo (`adom_search`), porque ela
 depende do veredito de cache e do pós-processamento da lista — os dois já são
@@ -17,17 +17,15 @@ Caddy → adom-server (:7000) → Orchestrator (adom-search)
   ├─ fim da busca: build_effects → EffectsBatch { dub_audit, rd_warmer, autofetch_batch }
   └─ TailEffects = NativeTailEffects
        ├─ kind == "dub_audit" → parse_effect → DubAudit::offer → spawn(DubAudit::drain)
-       └─ resto               → NodeTailEffects → POST /internal/search/effects (Node)
+       └─ resto               → UnownedTailEffects (conta e registra os kinds)
 ```
 
 - `NativeTailEffects` (`rust/crates/adom-server/src/tail_effects.rs`) separa os
-  efeitos **sem reordenar** os demais: o lote que sobra vai ao alvo de sempre
-  (`NodeTailEffects`), com o mesmo `encoded` (a conta do usuário).
-- `accepted`/`rejected` são somados: o `dub_audit` aceito conta no mesmo
-  contador que o Node devolveria. Payload fora da forma vira `rejected` e log —
+  efeitos nativos e encaminha os restantes ao contador local, sem expor payload.
+- `accepted`/`rejected` são somados no gateway. Payload fora da forma vira `rejected` e log —
   **nunca** vira varredura.
-- A drenagem é fire-and-forget: a rota já responde `202` e o interrogatório não
-  entra no caminho de quem pediu a lista.
+- A drenagem é fire-and-forget e o interrogatório não entra no caminho de quem
+  pediu a lista.
 
 ## Payload (inalterado)
 
@@ -132,7 +130,7 @@ desliga a emissão do lote inteiro (o interrogatório deixa de existir).
 | Fiação no boot | `rust/crates/adom-server/src/stream.rs` |
 | Seleção (inalterada) | `rust/crates/adom-search/src/list_builder/effects.rs` (`audit_seeds`) |
 | Payload | `rust/crates/adom-search/src/orchestrator/effects.rs` (`dub_audit`) |
-| Contrato do Node (sem o braço) | `src/routes/internal-search-effects.ts` |
+| Destino final sem dono | `rust/crates/adom-server/src/tail_effects.rs` |
 | Oráculo congelado do TS | `test/helpers/pipeline-oracle/dub-audit.ts` |
 
 ## Testes

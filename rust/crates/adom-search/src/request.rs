@@ -31,7 +31,7 @@ pub struct StreamTarget {
 }
 
 /// Segmento base64url de `{}` — config canônica quando a URL não traz
-/// `/:userConfig`. O Node e o `InternalSearchClient` recusam `encoded` vazio
+/// `/:userConfig`. O parser do gateway recusa `encoded` vazio
 /// no corpo de `/internal/search/*`; este valor é o equivalente a defaults.
 pub const DEFAULT_CONFIG_SEGMENT: &str = "e30";
 

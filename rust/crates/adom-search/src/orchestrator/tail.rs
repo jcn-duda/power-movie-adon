@@ -13,19 +13,14 @@
 //!   da janela já rodou a varredura quando ela terminou).
 //!
 //! Os EFEITOS em si (autofetch, warmer, auditoria de áudio, sonda BR,
-//! colhedor, chave de temporada) são entregues por [`TailEffects`]; em
-//! produção [`NodeTailEffects`] chama `POST /internal/search/effects`
-//! (fire-and-forget, 202). Nesta fatia o orquestrador ainda NÃO DECIDE efeitos
-//! (a decisão mora no pipeline de debrid, que continua no Node): o lote sai
-//! vazio e a interface fica pronta para a fatia que os ligar.
+//! colhedor, chave de temporada) são entregues por [`TailEffects`]. O gateway
+//! executa os que têm dono nativo e registra os restantes localmente.
 //!
 //! Regra que a fila carrega do TS: um trabalho que falha não derruba os
 //! outros e nunca afeta quem já recebeu a lista.
 
-use std::sync::Arc;
-
-use crate::internal_types::{EffectEntry, EffectsRequest, EffectsResponse, ReleaseEntry};
-use crate::orchestrator::internal_routes::{InternalRoutes, RouteFuture};
+use crate::internal_types::{EffectEntry, EffectsResponse, ReleaseEntry};
+use crate::orchestrator::internal_routes::RouteFuture;
 use crate::orchestrator::meta::SearchMeta;
 
 /// Lote de escrita do índice (uma ou mais obras/episódios).
@@ -42,37 +37,14 @@ pub struct EffectsBatch {
     pub effects: Vec<EffectEntry>,
 }
 
-/// Efeitos tardios do Node. Produção: [`NodeTailEffects`]; teste: gravador.
+/// Efeitos tardios. O gateway executa os efeitos com dono nativo; os demais
+/// são tratados por quem implementa esta trait.
 pub trait TailEffects: Send + Sync {
     fn effects<'a>(&'a self, batch: EffectsBatch) -> RouteFuture<'a, EffectsResponse>;
 }
 
-/// Produção: `effects` pelas rotas internas.
-pub struct NodeTailEffects {
-    routes: Arc<dyn InternalRoutes>,
-}
-
-impl NodeTailEffects {
-    pub fn new(routes: Arc<dyn InternalRoutes>) -> Self {
-        NodeTailEffects { routes }
-    }
-}
-
-impl TailEffects for NodeTailEffects {
-    fn effects<'a>(&'a self, batch: EffectsBatch) -> RouteFuture<'a, EffectsResponse> {
-        Box::pin(async move {
-            self.routes
-                .effects(EffectsRequest {
-                    encoded: batch.encoded,
-                    effects: batch.effects,
-                })
-                .await
-        })
-    }
-}
-
 /// Sem efeitos: o orquestrador funciona (resposta e cache) e nada é entregue ao
-/// Node. É o default do crate até a integração escolher `NodeTailEffects`.
+/// Sem efeitos. Default do crate e usado pelo replay congelado.
 pub struct NoopTailEffects;
 
 impl TailEffects for NoopTailEffects {

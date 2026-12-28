@@ -19,7 +19,7 @@
 // - `passed_filter` NÃO é OR: reflete a ÚLTIMA observação da obra.
 import type { RawItem } from '../../../types/domain.js';
 import { extractInfoHash, magnetDisplayName } from '../../../src/utils/title-normalization.js';
-import { sanitizeMagnet, defaultMagnet } from '../../../src/utils/magnet-uri.js';
+import { sanitizeMagnet, defaultMagnet } from './magnet-uri.js';
 import { sourceFromTitle, qualityFromTitle, audioFromTitle, explicitPtAudio, UNKNOWN_QUALITY } from './audio-quality.js';
 
 export type MagnetInput = {

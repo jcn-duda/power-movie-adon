@@ -10,7 +10,7 @@ const metrics = await import('../src/utils/metrics.js');
 const rustCore = await import('../src/utils/rust-core.js');
 const { nativeCore } = await import('../src/utils/native-core.js');
 const { record, lookup } = await import('../src/utils/release-index.js');
-const { decideAutofetch } = await import('../src/utils/rust-autofetch.js');
+const { decideAutofetch } = await import('./helpers/pipeline-oracle/rust-autofetch.js');
 import type { AutofetchCapture, AutofetchDecisionNapi } from '../src/utils/rust-autofetch.js';
 
 const saved = { releaseIndex: config.releaseIndex.enabled };

@@ -1,7 +1,7 @@
 import type { Stream } from '../../../types/domain.js';
 import { isSeasonPackRelease, parseTitleSeasonEpisode, UNKNOWN_QUALITY } from './format.js';
-import { hasFileSizes } from '../../../src/debrid/file-sizes.js';
-import { rustAnnotateEpisodeSizes } from '../../../src/utils/rust-episode-size.js';
+import { hasFileSizes } from './file-sizes.js';
+import { rustAnnotateEpisodeSizes } from './rust-episode-size.js';
 import type { StreamTraceState } from '../../../src/utils/stream-trace.js';
 
 // Tamanho do EPISÓDIO numa release que é pack da temporada. O tracker publica

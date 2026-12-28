@@ -9,10 +9,13 @@
  * Geração: `node scripts/golden/dump-episode-annotate.mjs` (rode `npm run
  * build` antes) grava `rust/golden/episode-annotate.jsonl` + manifest.
  * `--check`: ESTRITAMENTE leitura — falha se golden/manifest faltar ou divergir.
+ * No HEAD, a fonte TS histórica saiu: o check padrão delega ao teste Rust de
+ * integridade. Geração e corpus customizado exigem o checkout histórico f1dbfeaa.
  * `--force`: regenera mesmo se a fonte mudou.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 import {
   parseArgs, resolveCliPath, requireFreshDist, loadCorpus, renderJsonl,
@@ -51,6 +54,22 @@ function validate(cases) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (!fs.existsSync(path.join(REPO, SOURCE))) {
+    if (args.check && !args.corpus && !args.out && !args.force) {
+      const result = spawnSync(
+        'cargo',
+        ['test', '--locked', '-p', 'adom-core', '--test', 'episode_annotate_golden'],
+        { cwd: path.join(REPO, 'rust'), stdio: 'inherit' },
+      );
+      if (result.error) throw result.error;
+      if (result.status !== 0) throw new Error(`check Rust do episode-annotate falhou (${result.status ?? result.signal})`);
+      return;
+    }
+    throw new Error(
+      'fonte TS histórica ausente; use --check padrão para validar o golden Rust, '
+      + 'ou rode geração/checagem TS no checkout histórico f1dbfeaa',
+    );
+  }
   requireFreshDist(ARTIFACT, DIST_SOURCES);
   const corpus = loadCorpus(resolveCliPath(args.corpus, CORPUS), validate);
   const { byId } = runOracle(ORACLE, corpus);

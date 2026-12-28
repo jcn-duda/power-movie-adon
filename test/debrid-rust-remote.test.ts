@@ -204,7 +204,7 @@ test('harness não finge paridade de serviço ainda não portado', () => {
 test('play AllDebrid pelo Rust grava davail=0 do frio e a prova dos arquivos', async () => {
   const { wrap } = await import('../src/debrid/rust-remote.js');
   const { peekDavail } = await import('./helpers/pipeline-oracle/play/davail.js');
-  const { peekFileSizes } = await import('../src/debrid/file-sizes.js');
+  const { peekFileSizes } = await import('./helpers/pipeline-oracle/file-sizes.js');
   const adapter = debrid.BY_ID.get('alldebrid');
   if (!adapter) throw new Error('alldebrid ausente');
   const savedTtl = config.debrid.availNegTtl;

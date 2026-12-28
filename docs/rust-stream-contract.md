@@ -36,7 +36,6 @@ configurável:
 |---|---|---|
 | `GATEWAY` | `on` (fixo) | `adom-server` na 7000; Node atrás na 7100 |
 | `ROUTES_RUST` | `stream` (fixo) | corte nativo do `/stream` |
-| `INTERNAL_SEARCH_URL` | `http://127.0.0.1:7100` | rota interna de efeitos (`/internal/search/effects`; `INTERNAL_CHECK_URL` saiu em 2026-10-30, sem leitor) — **nunca** `:7000` (a fachada recusa `/internal/*`) |
 
 O `entrypoint.sh` **sempre** inicia o gateway; binário ausente é erro fatal. O
 `docker-compose.gateway.yml` é **só diagnóstico**: publica o Node em
@@ -860,6 +859,11 @@ sem depender de o oráculo Node responder a todas as buscas.
 > **não** como gate; ligar `STREAM_CANARY_PERCENT>0` só produz divergência
 > falsa. O gate vigente é o corpus congelado (§F4 de
 > `docs/migracao-stream-rust.md`).
+>
+> **Etapa 4:** a rota Node `/internal/search/effects` e o leitor
+> `INTERNAL_SEARCH_URL` também foram removidos. Os modos `frozen`/`direct` acima
+> são apenas histórico; não há transporte de efeitos nem comparação ativa com
+> o Node.
 
 - **Flags**: `STREAM_CANARY_PERCENT` inteiro `0..100`, default **0 (OFF)**; e
   `STREAM_CANARY_MODE=frozen|direct`, default **`frozen`** (histórico da janela

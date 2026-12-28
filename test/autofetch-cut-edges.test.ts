@@ -99,7 +99,7 @@ const LIVE_BOUNDARY: { file: string; role: string }[] = [
   { file: 'src/providers/autofetch-keys.ts', role: 'chaves folha (blacklist/marker) sem ciclo de debrid' },
   { file: 'src/providers/autofetch-suppressed.ts', role: 'fila `sup:` do que a remoção automática deixou de apagar' },
   { file: 'src/providers/autofetch-evict.ts', role: 'leitura da evidência `er:` de BR ready por obra para o painel (a política e o executor são nativos)' },
-  { file: 'src/utils/rust-autofetch.ts', role: 'decisão do lote no núcleo (`decideAutofetch`)' },
+  { file: 'src/utils/rust-autofetch.ts', role: 'tipos NAPI usados pelas pontes do worker e pelos testes' },
   { file: 'src/utils/autofetch-native.ts', role: 'ponte da admin do gateway (estado/pausa/dreno do worker)' },
 ];
 
@@ -271,45 +271,13 @@ describe('corte do Chupim: o corpo TS saiu e não volta por conveniência', () =
     assert.ok(fs.existsSync(path.join(ROOT, ORACLE_BRIDGE)), `ponte do oráculo sumiu: ${ORACLE_BRIDGE}`);
   });
 
-  test('a rota de efeitos não executa mais os kinds nativos (texto, não comportamento)', () => {
-    const file = path.join(ROOT, 'src/routes/internal-search-effects.ts');
-    const text = fs.readFileSync(file, 'utf8');
-    // Texto SEM comentário: a prosa da rota ainda cita os módulos apagados ao
-    // explicar o que saiu, e prosa não é caminho de execução. `parseSpecifiers`
-    // usa a mesma poda — o import de um deles continua reprovando.
-    const code = stripComments(text);
-
-    for (const dead of ['autofetch-runner', 'autofetch-batch', 'br-probe', 'autofetch-season-index']) {
-      assert.equal(
-        code.includes(dead),
-        false,
-        `a rota de efeitos voltou a referenciar ${dead} em código — a leva B4 tirou o executor daqui`,
-      );
-    }
-
-    const setLiteral = code.match(/const NATIVE_ONLY_KINDS[^=]*=\s*new Set\(\[([\s\S]*?)\]\)/);
-    assert.ok(setLiteral, 'NATIVE_ONLY_KINDS sumiu: o lote do gateway deixa de ser contado em nativeOnly');
-    const nativeKinds = [...setLiteral[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
-    assert.deepEqual(
-      nativeKinds,
-      ['autofetch', 'autofetch_batch', 'br_probe', 'harvester_enqueue', 'rd_warmer', 'season_key'],
-      'NATIVE_ONLY_KINDS tem que conter os kinds do gateway (Chupim, warmer RD e o colhedor)',
-    );
-
-    // Nenhum kind é executado aqui: o `runEffect` saiu e a rota não tem mais
-    // `case` de execução. Reintroduzir um executor seria dono duplicado do lote.
-    assert.equal(
-      /function runEffect\b/.test(code),
-      false,
-      'runEffect voltou: a rota não executa kind nenhum; o dono é o gateway',
-    );
-    // O `switch` que sobra é o de FORMA (`parseEffects`); o de execução tinha
-    // como discriminante o `effect.kind` do lote já aceito.
-    assert.equal(
-      /switch \(effect\.kind\)/.test(code),
-      false,
-      'a rota ganhou um switch de execução sobre effect.kind: todo kind é só contado em nativeOnly',
-    );
+  test('rota de efeitos removida e órfãos contados no gateway', () => {
+    assert.equal(fs.existsSync(path.join(ROOT, 'src/routes/internal-search-effects.ts')), false);
+    const register = fs.readFileSync(path.join(ROOT, 'src/routes/register.ts'), 'utf8');
+    assert.equal(register.includes('registerInternalSearchEffects'), false);
+    const rust = fs.readFileSync(path.join(ROOT, 'rust/crates/adom-server/src/tail_effects.rs'), 'utf8');
+    assert.match(rust, /efeito\(s\) sem dono nativo, descartados/);
+    assert.match(rust, /Routed::Forward => rest\.push\(effect\)/);
   });
 
   test('nenhum teste importa os 19 (a ponte do oráculo inclusive)', () => {

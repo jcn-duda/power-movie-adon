@@ -3,7 +3,7 @@ import { DubLieError, VIDEO_EXT, SAMPLE, isSiteAd, baseName } from '../../../src
 import { looksMultiWorkFiles } from '../../../src/debrid/file-selector.js';
 import * as releaseIndex from '../../../src/utils/release-index.js';
 import type { DebridFile } from '../../../src/debrid/common.js';
-import { recordFileSizes } from '../../../src/debrid/file-sizes.js';
+import { recordFileSizes } from './file-sizes.js';
 
 /** Vídeos que são conteúdo: sem sample e sem a propaganda do site. */
 function contentPaths(files: DebridFile[]) {

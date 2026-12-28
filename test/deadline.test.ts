@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as deadline from '../src/utils/deadline.js';
+import * as deadline from './helpers/pipeline-oracle/deadline.js';
 
 // raceWithDeadline disputa uma tarefa com um prazo sem cancelar o trabalho
 // tardio: quem vence devolve o próprio retorno, e o timer do lado perdedor é

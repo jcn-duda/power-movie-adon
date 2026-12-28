@@ -27,7 +27,7 @@ seções F1–F2 abaixo são da época, não do estado atual.
 | `/resolve` com debrid | nativo e incondicional | F4.7 fase C |
 | Chupim (worker, sonda, season fill, evicção) | nativo; o TS saiu na B4 | fábrica de produção `0159b9f2` |
 | Varreduras da AllDebrid | agendador nativo no gateway | `f24aefe5` |
-| Efeitos de busca | **nenhum** kind executa no Node; a rota só valida e conta `nativeOnly` | `7a8d6dfb` |
+| Efeitos de busca | consumidores e contagem de efeitos sem dono no gateway. Rota de efeitos e cliente HTTP removidos. | `adom-server::tail_effects` |
 | Banco VIVO (`magnets.db`) | dono único no gateway; a família TS `magnet-bank*` foi cortada — o Node só transporta export/import | `57afd760`, `6e24e512` |
 | `mag`/`davail` | dono único no Rust; o Node usa a ponte napi e só segura o relógio da varredura (`mag-davail-sweep.ts`) | `64b2b908`, `24174741` |
 | L1 do Node | boot não sobe mais o `cache.db`; a faxina passou ao gateway | `ea0c368a`, `ba0a115c` |
@@ -238,6 +238,8 @@ p50/p95 e a semana em `stream-shadow`.
    > saiu no passo 3 (nativo e único desde o passo 2), e
    > `state/config/collect/index/index-write` e `debrid/check` já tinham saído
    > nas fatias R1/R3/R4/R5. O trecho acima é registro da F1.
+   > O corte final removeu `POST /internal/search/effects` e
+   > `INTERNAL_SEARCH_URL`. O sidecar continua usando `GET /internal/activity`.
 
    **Enriquecimento (`collect`/`index`) — síncrono.** `enrichForRust` anexa só
    a prova de ARQUIVO (`applyFileEvidence`); as rotas **não** chamam
@@ -896,17 +898,16 @@ só "tem stream tocável", não paridade BR+cotas.
 
 ### R.4 — O que ficou fora da remoção
 
-- **Efeitos** (`EFFECTS_RUST`, default ON): o Rust emite e executa. Desde
-  `7a8d6dfb` (2026-10-30) a rota `/internal/search/effects` não executa
-  **nenhum** kind — `rd_warmer` e `harvester_enqueue` também passaram aos
-  donos nativos (sink do warmer RD e fila do colhedor do gateway); o Node só
-  valida a forma e conta em `nativeOnly`.
+- **Efeitos** (`EFFECTS_RUST`, default ON): o gateway emite e executa.
+  Desde `7a8d6dfb` (2026-10-30), o aquecimento RD e o colhedor têm donos
+  nativos. O corte final removeu a rota `/internal/search/effects` e
+  transferiu a contagem dos efeitos sem dono para `adom-server::tail_effects`.
 - **Feed de holds** da AllDebrid (`/internal/debrid/holds`, removida em 2026-10-30; o gateway calcula os fatos em `al_cleanup_facts`).
 - **Banco VIVO** (`magnets.db`), `raw:v1` e `davail` — caminhos que a série R
   não moveu de dono (o banco VIVO e o `davail` fecharam depois, em 2026-11-02;
   ver "Estado em 2026-12-13" no topo).
-- **Rotas internas vivas**: `POST /internal/search/effects` e
-  `GET /internal/activity`. O `POST /internal/search/meta` saiu no passo 3 do
+- **Rota interna do sidecar**: `GET /internal/activity`. O
+  `POST /internal/search/meta` saiu no passo 3 do
   corte de 2026-10-31 (metadados nativos); o `POST /internal/crawl-result` saiu na T3-L3
   (`src/routes/register.ts:62`): a ingestão da página é nativa.
 
@@ -1003,9 +1004,8 @@ leva C1 (working tree da branch `rust`).
    (`ReadOnly` até as provas por linha). O marker com `obra` e o registro F2
    `autofetch:v3:o:<digest>` **saíram** dessa lista: o aceite nativo grava os dois
    (`enqueue.rs:299-316` via `obra::marker_meta`, `enqueue_obra.rs:294-295`).
-   Rollback: **imagem/commit anterior** — `AUTOFETCH_WORKER=off` desliga o
-   Chupim e o efeito de trabalho é aceito na rota do Node só para constar em
-   `nativeOnly`; não há env que devolva o trabalho ao Node.
+   Rollback: **imagem/commit anterior**. `AUTOFETCH_WORKER=off` desliga o
+   Chupim. O gateway conta e registra os efeitos de trabalho sem consumidor.
 2. **Divergência (fill, RD) — RESOLVIDO em `2a5ea72b` (2026-10-29).**
    `season_fill.rs` consome `CacheProof` via `debrid.cache_known()`
    (`autofetch_ports.rs`); no RD a prova é o ledger `rdc:v2` armado em

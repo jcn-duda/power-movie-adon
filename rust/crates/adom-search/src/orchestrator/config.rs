@@ -3,7 +3,7 @@
 //! Dois blocos, de propósito separados: [`OrchestratorConfig`] carrega NÚMEROS
 //! e defaults do operador (o `.env` do Node, injetado pelo caller — nunca lido
 //! aqui), e as TRAITS de borda ([`DebridFactory`], `Collector`, `MetaSource`,
-//! `TailEffects`) são as linhas de I/O que ainda moram no Node.
+//! `TailEffects`) isolam as dependências externas e os efeitos de cauda.
 //!
 //! Invariante que atravessa o arquivo: a preferência do usuário chega no
 //! `encoded`/`options` da requisição; nada daqui vem de `config.*` no caminho
@@ -75,10 +75,8 @@ pub struct OrchestratorConfig {
     /// `SEARCH_PACK_TAIL`: série busca o pack da temporada no tail e mescla
     /// os hashes novos (o `packTail` do TS).
     pub pack_tail: bool,
-    /// `EFFECTS_RUST`: o orquestrador nativo EMITE os efeitos de cauda
-    /// (dub_audit/warmer/colhedor/chave de temporada) por
-    /// `POST /internal/search/effects`. Default ON no `from_env`; o Node só
-    /// EXECUTA as filas e `EFFECTS_RUST=off` é o rollback.
+    /// `EFFECTS_RUST`: o orquestrador nativo EMITE os efeitos de cauda para
+    /// os consumidores do gateway. Default ON no `from_env`; `off` desliga.
     pub effects_enabled: bool,
     /// `MICO_DEFAULT`: o card virtual `mico` entra no `ji` default do operador.
     /// Só vale quando a request não traz `jackettIndexers` (a seleção da URL

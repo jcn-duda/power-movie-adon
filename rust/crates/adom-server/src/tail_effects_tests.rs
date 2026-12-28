@@ -184,7 +184,7 @@ fn worker_tail(
 }
 
 #[tokio::test]
-async fn dub_audit_fica_no_gateway_e_o_resto_vai_ao_node() {
+async fn dub_audit_fica_no_gateway_e_o_resto_tem_destino_final() {
     let target = Arc::new(RecordingTail::new(true));
     let (_resolver, audit, native) = build(target.clone(), 2);
     let batch = EffectsBatch {
@@ -198,7 +198,7 @@ async fn dub_audit_fica_no_gateway_e_o_resto_vai_ao_node() {
     assert!(response.ok);
     assert_eq!(response.accepted, 2);
     assert_eq!(response.rejected, 0);
-    // O Node recebeu SÓ o autofetch — o `dub_audit` não atravessa mais.
+    // O destino final recebeu SÓ o autofetch — o `dub_audit` não atravessa mais.
     let batches = target.batches();
     assert_eq!(batches.len(), 1);
     assert_eq!(batches[0].encoded, "cfg");

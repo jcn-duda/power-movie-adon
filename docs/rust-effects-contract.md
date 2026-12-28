@@ -8,13 +8,10 @@ estes efeitos; se ele saísse antes de o Rust emitir os mesmos, o BR "secaria"
 de provar, a chave de temporada para de invalidar listas). No F4.4 o pipeline
 TS saiu e `EFFECTS_RUST` virou **default on** — estas são as únicas emissões.
 
-O transporte é a rota interna já existente `POST /internal/search/effects`
-(`src/routes/internal-search-effects.ts`), fire-and-forget, resposta **202** com
-`{ ok, accepted, rejected, nativeOnly }`. O handler valida a forma de TODOS os
-kinds conhecidos e NÃO executa nenhum: todos entram em `nativeOnly` (os donos
-são o worker do Chupim, o sink do warmer RD e o colhedor do gateway). O lote com
-`nativeOnly > 0` sai com um `warn`, porque chegar aqui significa que o dono
-nativo recusou ou está desligado.
+Desde a Etapa 4 não existe transporte HTTP para os efeitos. O gateway passa o
+lote diretamente a `NativeTailEffects`: os donos nativos aceitam seus kinds;
+efeitos sem dono chegam a `UnownedTailEffects`, que conta e registra os kinds
+sem payload. Recusas de escopo ou canal cheio contam como rejeições no gateway.
 
 ## Flag e rollback
 
@@ -24,7 +21,7 @@ nativo recusou ou está desligado.
 | Default | **ON** desde o F4.4 (env ausente = ligado; `off` desliga) |
 | Onde liga | `adom-server` (`stream_config.rs` → `OrchestratorConfig::effects_enabled`) |
 | Alcance | só o orquestrador nativo (o pipeline TS de busca saiu no F4.4) |
-| Rollback | `EFFECTS_RUST=off` desliga a emissão (sem lote, as duas filas do Node — `rd_warmer`/`harvester_enqueue` — ficam sem o que executar) e reiniciar o gateway |
+| Rollback | `EFFECTS_RUST=off` desliga a emissão (sem lote, os consumidores nativos não recebem trabalho) e reiniciar o gateway |
 
 Com o pipeline de debrid do Node fora, não há duplicação: a emissão nativa é a
 única. `EFFECTS_RUST=off` **não** devolve a emissão ao Node — o Node não monta
@@ -32,33 +29,34 @@ mais lista; sem o lote do Rust, os efeitos de cauda deixam de ser enfileirados.
 
 ## Dono de cada efeito (2026-10-28, `rust` @ `721512eb`)
 
+Os exemplos com `nativeOnly` e envio ao Node abaixo descrevem a implementação
+intermediária anterior à Etapa 4. O estado atual não tem essa rota nem cliente:
+`Forward` é contado pelo `UnownedTailEffects`; `Deferred` é rejeitado e logado.
+
 O emissor (`adom-search`) não é mais necessariamente o executor: o seam
 `NativeTailEffects` (`rust/crates/adom-server/src/tail_effects.rs`) intercepta
 o `kind` e decide **quem roda**. Regra única: efeito com dono nativo só é
-consumido quando o dono está LIGADO **e** aceitou; a recusa produz `Deferred`
-(o efeito segue ao Node na mesma posição e conta em `rejected` do seam).
+consumido quando o dono está LIGADO **e** aceitou; a recusa produz `Deferred`,
+é registrada e conta em `rejected`.
 
 | `kind` | Dono hoje | `Deferred`/`Forward` do seam |
 |---|---|---|
 | `dub_audit` | **gateway** (incondicional desde T3-L7a) | payload fora da forma é `rejected`, não volta |
-| `autofetch_batch` | **gateway** (worker nativo, `AUTOFETCH_WORKER=on`) | sem a trava, `prepared` ou canal cheio: vai ao Node, que **não executa** (só `nativeOnly`) |
+| `autofetch_batch` | **gateway** (worker nativo, `AUTOFETCH_WORKER=on`) | sem a trava (`prepared`): contado como sem dono; canal cheio: `rejected` |
 | `br_probe` | idem `autofetch_batch` (mesmo canal, `Job` do worker) | idem |
 | `season_key` | idem `autofetch_batch` (escopo sai do próprio payload) | idem |
-| `rd_warmer` | **gateway** (`NativeEffectSink` registrado em `stream.rs`) | escopo de conta não derivável (sem cofre/chave): vai ao Node, que **não executa** (só `nativeOnly`) |
-| `harvester_enqueue` | **gateway** (`adom-server::harvest_effect`, fila do colhedor) | sem colhedor (`HARVEST_ENABLED=false`): vai ao Node, que **não executa** (só `nativeOnly`) |
+| `rd_warmer` | **gateway** (`NativeEffectSink` registrado em `stream.rs`) | escopo não derivável: `rejected` e log |
+| `harvester_enqueue` | **gateway** (`adom-server::harvest_effect`, fila do colhedor) | sem colhedor: contado como sem dono |
 
-**`Deferred` não é execução.** Depois do corte da B4 o seam ainda produz
-`Deferred` para os kinds de trabalho (`tail_effects.rs:136-156`), mas o destino
-não tem mais o executor: a rota valida a forma, soma em `nativeOnly` e não chama
-nada. Na prática, worker em `prepared` = lote aceito no 202 e descartado. Os
-únicos kinds que hoje voltam ao Node **e rodam lá** são `rd_warmer` (sem escopo,
-o Node ainda enfileira o aquecimento) e `harvester_enqueue` (`Forward`).
+**Estado atual da recusa.** `Deferred` não é execução: worker ou sink que
+recusa resulta em `rejected` e log no gateway. `Forward` significa que nenhum
+dono assumiu o kind e `UnownedTailEffects` o conta e registra sem payload.
 
 O escopo é `adapter:sha256(chave)` e sai de duas fontes: o payload
 (`adapterId`+`account` no `season_key`) ou o cofre em RAM (`Vault::ingest` sobre
 o `encoded` do lote). Sem `AUTOFETCH_WORKER=on` o cofre **não existe**: os três
-kinds de trabalho ficam sem escopo e o efeito vira `Deferred` — não há braço no
-Node que os execute.
+kinds de trabalho ficam sem escopo e o efeito vira `Deferred`, contado como
+rejeitado no gateway.
 
 **Estado real hoje (pós-B4, 2026-10-28):** `boot::spawn_at` monta a fábrica de
 PRODUÇÃO (`autofetch/build.rs`) quando `AUTOFETCH_WORKER=on` e o cofre do
@@ -68,11 +66,11 @@ da VPS vence a interpolação). Logo
 os TRÊS kinds do Chupim são consumidos no gateway (ver "Destino do `Job` por
 kind", abaixo). `worker_enabled()` aceita só o literal `on`
 (`autofetch/mod.rs:128-130`): ausente, vazio, `1` ou `true` mantêm `prepared` —
-e o efeito de trabalho, sem executor no Node, morre (rollback = imagem/commit
-anterior). `rd_warmer` já é nativo de verdade (o sink aceita o efeito e a chave
-sai do cofre): sem escopo derivável o efeito volta ao Node na hora; se o escopo
+e o efeito de trabalho fica sem dono (rollback = imagem/commit anterior).
+`rd_warmer` já é nativo de verdade (o sink aceita o efeito e a chave
+sai do cofre): sem escopo derivável o efeito é rejeitado; se o escopo
 foi aprendido mas a chave expirou entre a oferta e a drenagem, o lote é
-descartado com `dropped_no_key` — não volta ao Node, porque já foi consumido.
+descartado com `dropped_no_key` depois de já ter sido consumido.
 
 ## Destino do `Job` por kind — leva C1 (2026-10-28)
 
@@ -90,7 +88,7 @@ sonda e season cairiam em `enqueue::run` e seriam recusadas como `empty-batch`
 | `Job.kind` | Passo | Recusa |
 |---|---|---|
 | `AUTOFETCH_BATCH` | `enqueue_batch` → `enqueue::run` → `recheck::schedule` | — |
-| `BR_PROBE` | `probe` → `probe_job::run` → `probe_step::{plan,execute}` | sem colhedor montado o `submit` devolve `false` (`mod.rs:99-101`): o efeito **volta ao Node** |
+| `BR_PROBE` | `probe` → `probe_job::run` → `probe_step::{plan,execute}` | sem colhedor montado o `submit` devolve `false` (`mod.rs:99-101`): `rejected` no gateway |
 | `SEASON_KEY` | `season` → `season_step::{plan,execute}` | — |
 | outro | — | `Skip("unknown-kind")`: aceito e descartado NO gateway |
 
@@ -101,12 +99,10 @@ silencioso. Com colhedor montado, o passo roda e a recusa posterior
 (`no-harvester`, `queue-full`, `paused`) fica no gateway.
 
 **Aceite não tem volta.** `Deferred` só existe ANTES do `submit`: sem escopo
-derivável, canal desligado (`prepared`) ou `try_send` cheio, o efeito segue ao
-Node na mesma posição e conta em `rejected`. Do lado de lá ele **não roda mais**
-(entra em `nativeOnly`), então `Deferred` de trabalho é lote perdido — o aceite
-do Node não é execução. Depois do `submit`, quem recusa o passo é o próprio
-worker (`Skip`/`refused`) e o lote NÃO é reenviado — é a diferença entre "o Node
-recebeu e descartou" e "o gateway recebeu e desistiu".
+derivável ou com `try_send` cheio, conta em `rejected`; worker desligado
+(`prepared`) deixa o efeito sem dono, contado pelo destino final. Depois do
+`submit`, quem recusa o passo é o próprio worker (`Skip`/`refused`) e o lote
+NÃO é reenviado.
 
 ### `autofetch_batch` — lote pós-debrid (consumido)
 
@@ -115,10 +111,10 @@ recebeu e descartou" e "o gateway recebeu e desistiu".
 | Consome | `serve_jobs.rs::Engine::batch` → `enqueue_batch` → `enqueue::run` (escritor único da fila v3) → `recheck::schedule`; o dreno do lote terminal é `enqueue_drain::drain_one` |
 | Payload | `{ items[], cached[], known, season, episode, imdbId, searchKey }` — detalhe na seção "`autofetch` — Chupim (COBERTO pelo lote `autofetch_batch`)", abaixo |
 | Lê do lote | `searchKey`, `known` e `items` (`enqueue_items::parse_items`); o resto é contexto |
-| `prepared` | sem canal (`enabled=false`): `Deferred`; o Node só conta em `nativeOnly` |
+| `prepared` | sem canal (`enabled=false`): sem dono; o destino final conta e registra o kind |
 | Pausado | o lote ENTRA e roda; `CascadeFacts.paused` manda tudo para `deferred` (nada é enfileirado) e `classify_enqueue` recusa por `paused`; cada motivo entra em `skips` no `GET /autofetch` |
 | Fila cheia | dois sentidos: canal (`try_send` falha → `Deferred`) e fila v3 persistida, cortada pelo `queueDepth` do `LivePolicy` no `write_queue` — o adiado nunca se perde |
-| Volta ao Node | só antes do `submit`, e sem executor do outro lado (`nativeOnly`). Depois, `refused` do lote (`no-search-key`, `empty-batch`, `unknown-cache`, `in-flight`) e `no-credential` do passo ficam no gateway: a fila já gravada espera no KV |
+| Retorno | não há reenvio ao Node; `Deferred` conta em `rejected`, e recusas do passo ficam no gateway |
 
 **Registro do Chupim no índice (`source:'autofetch'`) — escritor NATIVO.** A B4 cortou
 `recordAutofetchRelease` com o runner TS e os leitores ficaram inertes
@@ -153,9 +149,9 @@ devolve nada que a próxima busca não recupere.
 | Alvo e estado | index-only ∩ pt-BR menos os isentos da busca viva (`ProbeStepConfig::indexers`); registro em `autofetch:v3:probe:<sha256>` (`probe_key`), com `pending` só depois de a fila do colhedor confirmar a entrada com `brProbe` |
 | TTL | `ProbeStepConfig::from_env` lê `BR_PROBE_TTL_S` (default `43 200`, piso `60`) a cada job (`probe_job.rs:41-56`); o `pending` tem piso próprio de 10 min (`PENDING_LEASE_MS`, `adom-harvest/src/probe.rs:43`) |
 | Teto de fila | `queue_len >= HARVEST_QUEUE_MAX` → `Skip("queue-full")`, sem tocar o KV (o `enqueue` do colhedor recusaria por `Capacity` e evictaria a cauda) |
-| `prepared` | `Deferred`; o Node conta em `nativeOnly` e não executa (`br-probe.ts` saiu na B4 — o passo é `probe_job.rs`) |
+| `prepared` | sem worker; o destino final conta e registra o kind (`br-probe.ts` saiu na B4 — o passo é `probe_job.rs`) |
 | Pausado | `Skip("paused")` — o mesmo `Control::paused`; nada é escrito no KV |
-| Volta ao Node | só antes do `submit`: sem colhedor, `AutofetchHandle::submit` devolve `false` (e o Node só conta em `nativeOnly`). Depois do aceite, `Skip` do passo (`paused`, `queue-full`, `release-index-off`, `disabled`, `no-intersection`, `pending`, `found`) NÃO volta ao Node |
+| Retorno | sem colhedor, `AutofetchHandle::submit` devolve `false` e conta em `rejected`; depois do aceite, `Skip` do passo fica no gateway |
 
 O teto horário do colhedor que corta alvos planejados grava `capped` — não
 `empty`; a ordem de decisão está em `harvest-native-contract.md`.
@@ -174,10 +170,10 @@ e o `String(env || 'true') === 'true'` do Node não fazem `trim` —
 | Lê do lote | os cinco campos; `account == "none"`, `imdb` sem `tt`, `season <= 0` ou texto vazio → `Skip("invalid")` |
 | KV | `autofetch:v3:season:<adapter>:<conta>:<imdb>:<temporada>` (`season_step::SEASON_PREFIX`) guarda as `cache_key`s da temporada |
 | Consumo do índice | ordem `peek` → `sink` → `take` (`season_fill.rs`): o índice só é apagado DEPOIS de a invalidação do `streams.db` confirmar. Sem sink registrado o registro fica vivo e a passagem seguinte tenta de novo |
-| `prepared` | `Deferred`; o Node conta em `nativeOnly` |
+| `prepared` | sem worker; o destino final conta e registra o kind |
 | Pausado | `Skip("paused")` no registro E no preenchimento |
 | Fila cheia | não existe para este kind; o que existe é toggle/teto: `DEBRID_AUTO_FETCH_SEASON_FILL` off → `fill-off`, `DEBRID_AUTO_FETCH_SEASON_INDEX_MAX=0` → `index-off` |
-| Volta ao Node | só antes do `submit`, sem executor do outro lado; aceito, a recusa (`invalid`, `paused`, `fill-off`, `index-off`, `not-pack`) fica no gateway |
+| Retorno | não há reenvio ao Node; a recusa (`invalid`, `paused`, `fill-off`, `index-off`, `not-pack`) fica no gateway |
 
 Os motivos de `Skip` mantêm os nomes que o painel do Node já conta (`invalid`,
 `paused`, `queue-full`, `index-off`, `fill-off`, `pending`, `found`, `empty`,
@@ -210,8 +206,8 @@ anteriores e cada fila do Node dedupa (marker do Chupim, fila, pending da
 auditoria), o efeito prático é o mesmo. As diferenças conhecidas estão em
 `rd_warmer` (abaixo) e na conta `unusable` do autofetch.
 
-Prazo: não há prazo de cliente no tail; o POST usa o timeout curto do
-`InternalSearchClient` (15 s) e falha só vira log (`[search] effects …`).
+Prazo: não há prazo HTTP no tail; a tarefa local registra falhas no log do
+gateway e nunca atrasa a resposta já montada.
 
 ## Efeitos
 
@@ -219,8 +215,7 @@ Prazo: não há prazo de cliente no tail; o POST usa o timeout curto do
 
 A **seleção** continua aqui (abaixo); a **execução** saiu do Node:
 `NativeTailEffects` (`rust/crates/adom-server/src/tail_effects.rs`) consome o
-`kind` e roda fila + `resolve` + escritas no gateway. O lote não atravessa mais
-`POST /internal/search/effects`, e o handler Node responde `rejected` para o kind.
+`kind` e roda fila + `resolve` + escritas no gateway.
 Contrato completo em [`dub-audit-native-contract.md`](dub-audit-native-contract.md).
 
 - Origem TS (histórica nos dois casos; `debrid-pipeline-core.ts` removido no F4.4): `debrid-pipeline-core.ts:311`/`:382`, via
@@ -303,8 +298,7 @@ Contrato completo em [`dub-audit-native-contract.md`](dub-audit-native-contract.
 Estes dois eram emitidos pela rota de leitura do índice
 (`src/routes/internal-search-index.ts` → `enqueueIndexFollowUp`). Com o índice
 nativo (R4) a leitura migrou junto e o orquestrador passou a emitir o MESMO
-plano por `POST /internal/search/effects`
-(`adom-search::orchestrator::index_effects`):
+plano para a cauda nativa (`adom-search::orchestrator::index_effects`):
 
 - `harvester_enqueue` com `reason` `miss` (índice vazio), `gap` (não cobre ou
   parcial) e `br-gap` (sonda inelegível);
@@ -356,8 +350,8 @@ O índice e o banco são nativos e incondicionais desde o R4: as rotas Node
   (`autofetch/{serve,serve_jobs,enqueue,recheck}`) e não atravessa o HTTP; o
   `scope` vem do cofre. `boot::production_factory` (`autofetch/boot.rs:42-59`)
   monta a fábrica de PRODUÇÃO no boot; sem a trava, sem cofre ou sem cliente
-  HTTP (`build.rs:66-79`) o worker fica `prepared` — e o lote encaminhado ao Node
-  só conta em `nativeOnly` (não há segundo executor). Boot nunca quebra.
+  HTTP (`build.rs:66-79`) o worker fica `prepared` — e o lote sem consumidor é
+  contado e registrado pelo destino final. Boot nunca quebra.
 - Seleção Rust: `list_builder/effects.rs::autofetch_items`; fio:
   `orchestrator/effects.rs::autofetch_batch`.
 - Kill-switches: `autoFetchBr` e a pausa do painel (config ao vivo
@@ -402,6 +396,6 @@ O índice e o banco são nativos e incondicionais desde o R4: as rotas Node
 | Dreno da represa `sup:` | `rust/crates/adom-server/src/autofetch/suppressed_step.rs` |
 | Porta `evict` (só AllDebrid) | `rust/crates/adom-debrid/src/autofetch_ports_evict.rs` |
 | Rotas do painel do worker | `rust/crates/adom-server/src/autofetch/routes.rs` |
-| Contrato da rota no Node (2 kinds executados, `nativeOnly`) | `src/routes/internal-search-effects.ts` |
-| Teste TS do contrato | `test/internal-search-effects.test.ts`, `test/autofetch-cut-edges.test.ts` (catraca do corte) |
+| Destino de kinds sem dono | `rust/crates/adom-server/src/tail_effects.rs` (`UnownedTailEffects`) |
+| Teste da remoção da rota | `test/autofetch-cut-edges.test.ts` |
 | Testes Rust | `orchestrator/effects_tests.rs`, `orchestrator/tests_pipeline.rs`, `list_builder/effects.rs` |

@@ -13,7 +13,7 @@ import zlib from 'node:zlib';
 process.env.CACHE_PERSIST = 'false';
 import { createApp } from '../src/app.js';
 import config from '../src/config.js';
-import { TRANSFER_FORMAT } from '../src/utils/magnet-bank-transfer.js';
+const TRANSFER_FORMAT = 'adom-magnet-bank';
 import {
   mergeMagnetRows, mergeWorkRows, readMagnet, readSource, readWork,
   type MagnetRow, type WorkRow,

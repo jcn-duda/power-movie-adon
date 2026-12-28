@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::orchestrator::internal_routes::InternalRoutes;
+use crate::orchestrator::internal_routes::FallbackRoutes;
 use crate::orchestrator::meta::NodeMetaSource;
 use crate::orchestrator::respond::StreamRequest;
 use crate::orchestrator::tail::NoopTailEffects;
@@ -41,11 +41,11 @@ pub(super) async fn replay(
     let applied_fields = frozen.applied_fields.clone();
     let fast_path = frozen.fast_path_lote();
     let frozen_routes = Arc::new(frozen.routes());
-    let routes: Arc<dyn InternalRoutes> = frozen_routes.clone();
+    let routes: Arc<dyn FallbackRoutes> = frozen_routes.clone();
     let mut orchestrator = Orchestrator::new(config, Arc::new(MemorySwrStore::new()))
         .with_meta(Arc::new(NodeMetaSource::new(frozen_routes.clone())))
         .with_collector(Arc::new(ReplayCollector::new(frozen_routes)))
-        .with_internal_routes(routes)
+        .with_fallback_routes(routes)
         .with_debrid(Arc::new(debrid))
         .with_files_by_hash(files)
         .with_totals_by_hash(totals)

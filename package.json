@@ -301,7 +301,6 @@
     "test/indexer-status-native.test.js",
     "test/internal-crawl-routes.test.js",
     "test/internal-resolve.test.js",
-    "test/internal-search-effects.test.js",
     "test/jackett-net-safety.test.js",
     "test/line-budget-untracked.test.js",
     "test/magnet-bank-admin-bridge.test.js",

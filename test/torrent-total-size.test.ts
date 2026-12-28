@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 
 import * as premiumize from './helpers/pipeline-oracle/debrid-bodies/premiumize-http.js';
 import { annotateEpisodeSizes } from './helpers/pipeline-oracle/episode-size.js';
-import { recordTorrentTotal, peekTorrentTotal, clearFileSizes, recordFileSizes } from '../src/debrid/file-sizes.js';
+import { recordTorrentTotal, peekTorrentTotal, clearFileSizes, recordFileSizes } from './helpers/pipeline-oracle/file-sizes.js';
 import { stubFetch } from './helpers/stub.js';
 import type { Stream } from '../types/domain.js';
 

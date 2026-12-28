@@ -3,8 +3,8 @@
 //! Já fixa o que dá sem I/O de fonte (caminho, chave SWR, contrato JSON), o
 //! **BUILD da lista** (`list_builder`) e a **orquestração** (`orchestrate`:
 //! meta → collect → build, com SWR/`inFlight` opcionais). O glue HTTP das
-//! rotas internas (`internal_client`) alimenta metadados/efeitos; a coleta é
-//! 100% nativa (Jackett/Prowlarr/Torrentio/BLUDV/Mico).
+//! replay congelado injeta rotas gravadas; metadados e efeitos de produção são
+//! nativos, e a coleta é 100% nativa (Jackett/Prowlarr/Torrentio/BLUDV/Mico).
 //!
 //! O que este crate **NÃO faz** (de propósito, nesta fatia):
 //!
@@ -29,7 +29,6 @@ pub mod collection_window;
 pub mod contract;
 // O applyDebrid REAL: `DebridCheck` sobre os adaptadores do `adom-debrid`.
 pub mod debrid_seam;
-pub mod internal_client;
 pub mod internal_types;
 pub mod latest_writer;
 pub mod list_builder;
@@ -65,7 +64,6 @@ pub use collection_window::{
     jump_deadline, BatchMeta, CollectBudgets, CollectTask, CollectWindow, CollectWindowOptions,
 };
 pub use contract::{BehaviorHints, StreamItem, StreamResponse};
-pub use internal_client::{InternalSearchClient, DEFAULT_BASE, DEFAULT_TIMEOUT};
 pub use internal_types::{
     EffectEntry, EffectsRequest, EffectsResponse, LiveSnapshot, MetaRequest, MetaResponse,
     ReleaseEntry, TaskScope,

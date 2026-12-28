@@ -27,7 +27,7 @@ import { hasBrReady } from '../src/providers/autofetch-evict.js';
 import {
   brReadyNativeKey, forgetBrReadyNative, forgetLotNative, lotNativeKey,
   noteBrReadyNative, readBrReadyNative, readLotNative, writeLotNative,
-} from '../src/utils/autofetch-state-native.js';
+} from './helpers/pipeline-oracle/autofetch-state-native.js';
 import * as cache from '../src/utils/cache.js';
 import { kvForget, kvKeys, kvPeek, kvSet } from '../src/utils/native-kv.js';
 

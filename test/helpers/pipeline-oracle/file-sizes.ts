@@ -1,7 +1,10 @@
-import { prefix } from '../utils/cache-keys.js';
-import { kvClearPrefix, kvPeek, kvSet } from '../utils/native-kv.js';
-import { VIDEO_EXT, SAMPLE, isSiteAd } from './file-selector.js';
-import type { DebridFile } from './file-selector.js';
+import { prefix } from '../../../src/utils/cache-keys.js';
+import { kvClearPrefix, kvPeek, kvSet } from '../../../src/utils/native-kv.js';
+import { VIDEO_EXT, SAMPLE, isSiteAd } from '../../../src/debrid/file-selector.js';
+import type { DebridFile } from '../../../src/debrid/file-selector.js';
+import { assertSafeTestDb } from '../db-guard.js';
+
+assertSafeTestDb('pipeline-oracle/file-sizes');
 
 // Arquivos de vídeo (caminho + tamanho) por hash, para mostrar o tamanho do
 // EPISÓDIO dentro de um pack de temporada, ou do FILME dentro de uma coleção —

@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use super::internal_routes::InternalRoutes;
+use super::internal_routes::FallbackRoutes;
 
 use super::account::{try_native_account_source, AccountInventorySource};
 use super::{KnownBroken, Orchestrator, SharedBank, SharedIndex};
 
 impl Orchestrator {
-    /// Injeta explicitamente as rotas internas (metadados/efeitos/tail).
-    pub fn with_internal_routes(mut self, routes: Arc<dyn InternalRoutes>) -> Self {
+    /// Injeta os dados de fallback gravados pelo replay congelado.
+    pub fn with_fallback_routes(mut self, routes: Arc<dyn FallbackRoutes>) -> Self {
         self.routes = Some(routes);
         self
     }

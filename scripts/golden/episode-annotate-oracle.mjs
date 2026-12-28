@@ -23,9 +23,12 @@ globalThis.fetch = () => { throw new Error('fetch proibido no oráculo'); };
 const mod = await import(
   pathToFileURL(path.resolve(job.repo, job.artifact ?? 'dist/src/providers/episode-size.js')).href
 );
-const sizes = await import(
-  pathToFileURL(path.resolve(job.repo, 'dist/src/debrid/file-sizes.js')).href
-);
+const sizesPath = [
+  'dist/test/helpers/pipeline-oracle/file-sizes.js',
+  'dist/src/debrid/file-sizes.js', // checkout histórico do oráculo `oraculo-esm`
+].map((candidate) => path.resolve(job.repo, candidate)).find((candidate) => fs.existsSync(candidate));
+if (!sizesPath) throw new Error('ponte de tamanho ausente no checkout atual e no histórico');
+const sizes = await import(pathToFileURL(sizesPath).href);
 
 // JSON canônico: chaves ordenadas recursivamente, números do JSON.stringify —
 // o mesmo contrato do lado Rust do golden.

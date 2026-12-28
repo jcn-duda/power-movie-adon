@@ -5,12 +5,10 @@
  * confere forma e conteúdo mínimo.
  *
  * Uso: node scripts/validate-docker.mjs [--base http://127.0.0.1:7000]
- * Token de diagnóstico vem de JACKETT_TEST_TOKEN no .env (nunca impresso).
+ * Lê JACKETT_TEST_TOKEN do ambiente ou do .env.
  *
- * Rotas internas (`/internal/search/*`): DE FORA elas têm que ser recusadas nos
- * dois modos — 403 de loopback (Node direto) ou 403 do gateway, que nem
- * encaminha `/internal/*`. A rota de metadados saiu no passo 3 do corte do
- * fallback (2026-10-31); sobrou a de efeitos, com a mesma guarda.
+ * Rotas internas (`/internal/search/*`): a rota de efeitos foi removida e deve
+ * responder 404 no Node; o gateway público pode barrar `/internal/*` com 403.
  * Saída: uma linha por checagem + contagem; exit 1 se algo falhar.
  */
 import fs from 'node:fs';
@@ -27,7 +25,8 @@ const envText = fs.existsSync(path.join(REPO, '.env'))
   ? fs.readFileSync(path.join(REPO, '.env'), 'utf8')
   : '';
 const tokenLine = envText.split('\n').find((l) => l.startsWith('JACKETT_TEST_TOKEN='));
-const TOKEN = tokenLine ? tokenLine.split('=').slice(1).join('=').trim() : '';
+const TOKEN = process.env.JACKETT_TEST_TOKEN?.trim()
+  || (tokenLine ? tokenLine.split('=').slice(1).join('=').trim() : '');
 
 /** Config mínima válida: `{}` em base64url — o decode do runtime aceita o
  * objeto vazio e aplica os defaults da instalação (invariante 5: a preferência
@@ -155,30 +154,30 @@ await check('GET /stream/movie (2ª passada) → serve do cache', async () => {
   return `streams=${body.streams.length}`;
 });
 
-// 7. Rota interna de efeitos: guardas (401/403/503) sem token.
-await check('POST /internal/search/effects sem token → recusado (401/403/503)', async () => {
+// 7. Rota interna de efeitos removida (404 no Node; gateway pode barrar antes).
+await check('POST /internal/search/effects → ausente/recusado (404/403)', async () => {
   const res = await req('/internal/search/effects', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ encoded: VALID_ENCODED, effects: [] }),
   });
-  expect([401, 403, 503].includes(res.status), `status inesperado ${res.status}`);
+  expect([403, 404].includes(res.status), `status inesperado ${res.status}`);
   return `status ${res.status}`;
 });
 
 if (TOKEN) {
-  await check('POST /internal/search/effects com token, de fora → recusado (403)', async () => {
+  await check('POST /internal/search/effects com token → ausente/recusado (404/403)', async () => {
     const res = await req('/internal/search/effects', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'X-Indexer-Test-Token': TOKEN },
       body: JSON.stringify({ encoded: VALID_ENCODED, effects: [] }),
     });
     const recusa = refusedOutside(res);
-    expect(recusa, `rota interna aberta de fora: status ${res.status} :: ${res.text.slice(0, 120)}`);
-    return recusa;
+    expect(recusa || res.status === 404, `rota interna aberta de fora: status ${res.status} :: ${res.text.slice(0, 120)}`);
+    return recusa || '404: rota removida';
   });
 } else {
-  console.log('pula a checagem de fora com token: JACKETT_TEST_TOKEN ausente no .env');
+  console.log('pula a checagem com token: JACKETT_TEST_TOKEN ausente');
 }
 
 // 8. Caminho inexistente segue para o Node (404 do addon, não 502 do proxy).

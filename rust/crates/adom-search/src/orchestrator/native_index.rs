@@ -12,7 +12,7 @@
 //!   = índice (SEM selo — o `idxReleasesToRaw` do TS não marca) + conta.
 //!
 //! O follow-up roda em TODA busca, como na rota do Node, e é emitido por
-//! `/internal/search/effects` (fire-and-forget).
+//! a cauda nativa (fire-and-forget).
 
 use adom_core::{idx_pool_covered, PoolCoverageItem};
 
