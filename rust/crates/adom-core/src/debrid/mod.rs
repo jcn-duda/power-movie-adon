@@ -8,6 +8,7 @@
 mod disc;
 pub mod disc_pts;
 mod episode;
+mod fansub;
 mod text;
 mod work;
 

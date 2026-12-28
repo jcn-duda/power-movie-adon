@@ -4,6 +4,7 @@
 
 use fancy_regex::Regex;
 
+use super::fansub::pick_fansub_numbered;
 use super::text::{
     base_name, clean_audio, compile, declared_episodes_in, is_extra, is_extras_disc, is_site_ad,
     is_uploader_or_promo, js_size, js_slice, matched_i, parsed_base, WB_AFTER, WB_BEFORE,
@@ -309,6 +310,13 @@ pub(super) fn pick_episode(
                 }),
                 Some(context),
             ));
+        }
+        // Último recurso, só sem temporada declarada em arquivo nenhum.
+        if let Some(file) = no_season
+            .then(|| pick_fansub_numbered(videos, season, episode))
+            .flatten()
+        {
+            return Some(outcome_file(file));
         }
         return Some(outcome_episode(None, Some(context)));
     }

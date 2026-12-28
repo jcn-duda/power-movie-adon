@@ -264,9 +264,8 @@ não.
 
 O degrau de env **não existe mais**. Depois do corte do TS,
 `AUTOFETCH_WORKER=off` desliga o laço e **não devolve o trabalho a ninguém**: o
-efeito de trabalho segue ao Node por `/internal/search/effects`, onde a forma é
-aceita, o `kind` entra em `nativeOnly` e nada é executado — o lote morre, e o
-único sintoma no 202 é `nativeOnly` subindo sem `rejected`. `off` serve para
+gateway descarta o efeito de trabalho e só registra no log
+(`[effects] N efeito(s) sem dono nativo, descartados`). `off` serve para
 PARAR o Chupim, nunca para voltar ao estado anterior.
 
 **Degrau 1 — imagem/commit anterior.** Se o worker não sobe (gateway não sobe,
@@ -341,7 +340,7 @@ está no código.
    | sonda dirigida (`br_probe`) e chave de temporada (`season_key`) | nativo (mesmo canal, despacho por `Job.kind`) |
    | represa `sup:` e evicção F6 (com o `adrm` que ela grava) | nativo (passagem do laço) |
    | interrogatório de áudio (`dub_audit`), warmer do RD (`rd_warmer`), colhedor | nativo — `rd_warmer` só volta ao Node se o sink recusar por falta de escopo |
-   | ponte `/internal/search/effects` no Node | **não executa nada**: todos os kinds (inclusive `rd_warmer` e `harvester_enqueue`) são aceitos na forma e somados em `nativeOnly` |
+   | ponte `/internal/search/effects` no Node | **removida** em 2026-12-28 (404 no Node, 403 no gateway); efeito sem dono é contado no log do gateway |
    | marker com `obra` e registro F2 (`autofetch:v3:o:`) no aceite | nativo (`enqueue.rs:299-316`, `enqueue_obra.rs:294-295`); a ponte napi grava o mesmo marker |
    | `adsub`/`adprot` (posse e retenção) | nativo (`adom-debrid::marks_feed` e aceite/auditoria); o Node só lê pela ponte |
    | painel do Chupim | do Node: config ao vivo (`cfg:v1:autofetch`) e pausa, obras do registro F2 e `lastSkips`/`trace.chupim` do anel do trace (**vazios desde o corte**: não há mais escritor no Node); do worker: os números da admin 8711. Sem a admin, o bloco sai `partial:true` e o card mostra "—", nunca zero |

@@ -905,6 +905,10 @@ Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
 - Pack pode mentir na descrição; `pickFile` lança `EpisodePickError` quando há
   vários vídeos e nenhum casa o episódio, e mede o **nome do arquivo** antes do
   caminho. `isSiteAd` exige separador `_`/`-`/espaço (nunca ponto) após o TLD.
+- Pack de fansub sem temporada no nome (`[grupo] Título - 09 [...]`) só é tocado
+  como temporada **1** (`adom-core::debrid::fansub`): título único, 2+ números, sem
+  marca de continuação ("Título 2", "2nd Season"). Fora disso segue `EpisodePick` —
+  tocar o episódio errado é pior que recusar. Divergência proposital do `esm`.
 - "Temporada Completa" no singular é pack de **uma** temporada.
 - Cinemeta e TMDB com anos a mais de 2 de distância: o filtro aceita os DOIS
   (`altYear`, `catalog-year.ts`) — Monster: global "2018", BR "2021". Filme de
