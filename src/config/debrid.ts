@@ -291,10 +291,9 @@ export const debrid = () => ({
   // este processo só lê o snapshot pela ponte `utils/rd-warm-native.ts`. Os
   // knobs `DEBRID_RD_WARM*` continuam válidos, mas quem os lê é o Rust.
   //
-  // Prefetch do próximo episódio (E+1) APOSENTADO na B4: o knob não tinha leitor
-  // algum (nem TS, nem Rust) e o construtor de chave `prefetchKey` saiu do Node
-  // na L6 (o formato segue provado em `adom-autofetch::v3::prefetch_key`). Não
-  // reintroduzir `DEBRID_PREFETCH_NEXT_EP`/`DEBRID_PREFETCH_TTL` sem escritor.
+  // Prefetch E+1 é do gateway Rust e fica desligado por padrão.
+  // `DEBRID_PREFETCH_NEXT_EP`/`DEBRID_PREFETCH_TTL` são lidas por
+  // `adom-server::next_episode_prefetch`; a chave vive em `autofetch:v3:pf:`.
   // A conta como fonte de busca: o que já está pronto no debrid entra com ⚡
   // sem depender de indexer — inclusive pack de franquia que o casamento
   // estrito dos trackers rejeita (medido: "FILMOGRAFIA COMPLETA JORNADA NAS

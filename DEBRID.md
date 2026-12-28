@@ -523,10 +523,13 @@ No `.env` (operador): `DEBRID_SERVICE`, `DEBRID_API_KEY`, `DEBRID_ALLOW_ENV_KEY`
 `DEBRID_AL_SWEEP_MS`, `DEBRID_ACCOUNT_WARN_TOTAL`, `DEBRID_ACCOUNT_WARN_LIMIT_USED`,
 `DEBRID_DASHBOARD_ACCOUNT_TIMEOUT_MS`, `DEBRID_DASHBOARD_ACCOUNT_TTL_MS`.
 
-`DEBRID_PREFETCH_NEXT_EP` e `DEBRID_PREFETCH_TTL` estão **aposentadas** desde a
-leva B4: saíram do código sem leitor no TS nem no Rust, e a nota está em
-[`src/config/debrid.ts`](src/config/debrid.ts), linhas 351-353. Defini-las no
-`.env` não tem efeito.
+`DEBRID_PREFETCH_NEXT_EP` (default `false`) reativa o prefetch nativo E+1:
+depois de um GET de série resolver em 302, o gateway procura o episódio seguinte
+em fundo usando a config da instalação. O tail da busca entrega os candidatos
+ao Chupim, que mantém os tetos e filtros normais. `ab=0`, worker desligado,
+filme, play sem link ou serviço sem cacheCheck não iniciam o fluxo. A chave
+`autofetch:v3:pf:` limita a uma busca por conta/obra/episódio durante
+`DEBRID_PREFETCH_TTL` segundos (default 43200). O cache fresco evita nova coleta.
 
 **Ocupação da conta AllDebrid (Fase 8).** Todos tocam uma conta real; só as
 varreduras apagam — e só com o gate de aplicação aberto.
@@ -611,9 +614,10 @@ Combinação que explica a maior parte das dúvidas de "sumiu o dublado":
 `dc=1` + `bu=0` esconde toda fonte BR fora do cache. Com `ab=1` ela é enviada
 para download assim que aparece — e só fica visível na busca seguinte, já com
 ⚡. Candidatos excedentes entram na fila persistente e downloads mortos são
-substituídos automaticamente pelo próximo da fila. O prefetch do `E+1`
-(`prefetchNextEp`, `DEBRID_PREFETCH_*`) está **aposentado** desde a leva B4 —
-sem leitor no TS nem no Rust, com a nota em `src/config/debrid.ts:351-353`.
+substituídos automaticamente pelo próximo da fila. Com `DEBRID_PREFETCH_NEXT_EP=true`,
+um GET de play resolvido de série também dispara uma busca de `E+1` em fundo;
+ela respeita `ab`, o gate do worker e o limite por conta/episódio descritos
+acima.
 Ligar `bu=1` troca o silêncio inicial por uma entrada P2P visível enquanto o
 download acontece.
 

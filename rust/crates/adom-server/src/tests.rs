@@ -81,6 +81,7 @@ pub(super) fn gateway_state(upstream: SocketAddr, native_health: bool) -> AppSta
         resolver: Arc::new(crate::resolve_native::NoopResolver),
         bridge: Arc::new(crate::resolve_bridge::NoBridge),
         effects: Arc::new(crate::play_effects_native::NoPlayEffects),
+        prefetch: None,
         orchestrator: None,
         stream_traffic: Arc::new(AtomicI64::new(0)),
     }
@@ -105,6 +106,7 @@ pub(super) fn gateway_state_native(upstream: SocketAddr, orch: Orchestrator) -> 
         resolver: Arc::new(crate::resolve_native::NoopResolver),
         bridge: Arc::new(crate::resolve_bridge::NoBridge),
         effects: Arc::new(crate::play_effects_native::NoPlayEffects),
+        prefetch: None,
         orchestrator: Some(orch),
         stream_traffic: Arc::new(AtomicI64::new(0)),
     }
@@ -125,6 +127,7 @@ pub(super) fn gateway_state_resolve(
         resolver,
         bridge: Arc::new(crate::resolve_bridge::NoBridge),
         effects: Arc::new(crate::play_effects_native::NoPlayEffects),
+        prefetch: None,
         orchestrator: None,
         stream_traffic: Arc::new(AtomicI64::new(0)),
     }

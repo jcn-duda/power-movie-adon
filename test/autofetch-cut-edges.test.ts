@@ -83,8 +83,9 @@ const FROZEN_GOLDENS = ['policy', 'progress', 'fallback', 'expired', 'gates', 's
 
 /**
  * A outra metade da catraca: a fronteira VIVA. Depois do corte o Node ainda é
- * dono dos FATOS (marker com `obra`, registro F2 `obra:`, `adsub`/`adprot`,
- * `pf:`), das pontes e do painel — e o nativo só LÊ parte disso. Uma limpeza
+ * dono dos FATOS (marker com `obra`, registro F2 `obra:`, `adsub`/`adprot`),
+ * das pontes e do painel — e o nativo só LÊ parte disso. `pf:` é reserva nativa
+ * do gateway, sem leitor no Node. Uma limpeza
  * futura que leve um destes junto deixa o nativo sem o registro que ele
  * consulta (apagar `autofetch-obra.ts`, por exemplo, degrada a evicção para
  * `evict-no-record`), então cada item é um `assert.ok` com o papel declarado.

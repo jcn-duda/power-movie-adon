@@ -50,6 +50,8 @@ pub struct AppState {
     pub bridge: Arc<dyn PlayBridge>,
     /// Efeitos do play, gravados neste processo (teste injeta um falso).
     pub effects: Arc<dyn PlayEffects>,
+    /// Prefetch E+1, criado quando o worker e o knob estão ligados.
+    pub(crate) prefetch: Option<Arc<dyn crate::resolve_prefetch::NextEpisodePrefetch>>,
     /// Store SWR + deps compartilhados entre requisições. `None` com a flag
     /// desligada (ou teste sem corte).
     pub orchestrator: Option<Orchestrator>,
@@ -125,6 +127,11 @@ pub async fn run(config: Config) -> Result<(), String> {
     let stream_traffic = Arc::new(AtomicI64::new(0));
     let warmer = crate::rd_warmer::register(Some(stream_traffic.clone()));
     let autofetch = crate::autofetch::spawn();
+    // O worker `enabled` reflete se o laço foi realmente criado; `paused` é
+    // controle operacional e não derruba o prefetch por si só.
+    let autofetch_worker_active = autofetch
+        .as_ref()
+        .is_some_and(|worker| worker.status().enabled);
     // Varreduras da AllDebrid: o gateway é o DONO ÚNICO do spawn (o `main` não
     // monta mais nada). O runtime vive até o fim do `serve`; a admin 8711
     // recebe só o `SweepAdmin` (modo, contadores e o sweeper compartilhado).
@@ -172,6 +179,12 @@ pub async fn run(config: Config) -> Result<(), String> {
             warmer.clone(),
         );
     }
+    let prefetch = orchestrator.as_ref().and_then(|orch| {
+        crate::next_episode_prefetch::NativeNextEpisodePrefetch::from_env(
+            orch.clone(),
+            autofetch_worker_active,
+        )
+    });
     let state = AppState {
         client: client(),
         upstream: config.upstream,
@@ -185,6 +198,7 @@ pub async fn run(config: Config) -> Result<(), String> {
         effects: play_effects_native::NativePlayEffects::from_env(
             stores.as_ref().and_then(|s| s.streams.clone()),
         ),
+        prefetch,
         orchestrator,
         stream_traffic,
     };
@@ -292,6 +306,8 @@ async fn dispatch(State(state): State<AppState>, req: Request<Body>) -> Response
             resolver: state.resolver.clone(),
             bridge: state.bridge.clone(),
             effects: state.effects.clone(),
+            is_get: req.method() == Method::GET,
+            prefetch: state.prefetch.clone(),
         };
         // Path/query viram donos: o `Request` não fica vivo através do await
         // (o body não é `Sync` e o handler precisa de future `Send`).

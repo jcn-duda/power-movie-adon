@@ -1,20 +1,8 @@
-//! `/resolve` nativo por debrid — a rota do gateway, sem flag (fase C do F4.7).
-//! O rollback não é env: é o commit/imagem anterior (padrão do R8).
-//!
-//! O HMAC é o mesmo do Node (`infoHash + ?s=S&e=E + &w=<hint>`); a config da URL
-//! (`/<segmento>/resolve/<hash>`) usa o mesmo `decode_config` do núcleo para achar
-//! `debridService`/`debridApiKey`. A resolução é do `adom_debrid::play` (um
-//! adaptador por serviço) e o erro vira o MESMO status/texto do handler TS que
-//! saiu na fase C.
-//!
-//! Sem adaptador (P2P puro, serviço desconhecido ou sem chave) o Node devolve
-//! `null` de `current()` e responde 404 "ainda baixando" — a rota copia isso.
-//!
-//! Os efeitos do play (`magnetdb`, `davail`, prova de arquivo, índice, ledger
-//! do RD e a invalidação das listas) são gravados aqui mesmo, pelo aplicador
-//! `play_effects_native`. No erro a rota espera a gravação antes de responder;
-//! no sucesso o 302 sai na hora e a gravação segue em fundo. O `held` (hold da
-//! AllDebrid) é lido do KV do processo pela `resolve_bridge`.
+//! `/resolve` nativo: valida HMAC/config, chama o adaptador e registra efeitos.
+//! Sem adaptador replica o 404 do Node. Falhas aguardam os efeitos antes da
+//! resposta; sucesso grava em fundo e devolve o 302. O play e o `held` são
+//! resolvidos pelo gateway; o prefetch E+1 também parte daqui, sem atrasar o
+//! redirect.
 
 use std::{future::Future, pin::Pin, sync::Arc};
 
@@ -33,6 +21,7 @@ use crate::disc_probe::{with_durations, HttpRange};
 use crate::play_effects_native::{PlayEffects, PlayJob};
 use crate::resolve_bridge::PlayBridge;
 use crate::resolve_hint::{ep_parts, hint_imdb, parse_hint_json};
+use crate::resolve_prefetch::{schedule_after_redirect, NextEpisodePrefetch};
 
 pub type PlayFuture<'a> = Pin<Box<dyn Future<Output = Result<PlayOutcome, PlayError>> + Send + 'a>>;
 
@@ -132,6 +121,7 @@ impl PlayResolver for NoopResolver {
 pub struct DebridConfig {
     pub service: String,
     pub api_key: String,
+    pub auto_fetch_br: bool,
 }
 
 impl DebridConfig {
@@ -156,6 +146,8 @@ pub struct NativeContext {
     pub resolver: Arc<dyn PlayResolver>,
     pub bridge: Arc<dyn PlayBridge>,
     pub effects: Arc<dyn PlayEffects>,
+    pub(crate) is_get: bool,
+    pub(crate) prefetch: Option<Arc<dyn NextEpisodePrefetch>>,
 }
 
 /// Defaults do operador: a instalação sem config herda `DEBRID_SERVICE`/`_KEY`.
@@ -169,7 +161,10 @@ pub fn defaults_from_env() -> Value {
     } else {
         String::new()
     };
-    serde_json::json!({ "debridService": service, "debridApiKey": api_key })
+    let auto_fetch_br = std::env::var("DEBRID_AUTO_FETCH_BR")
+        .map(|value| value.is_empty() || value == "true")
+        .unwrap_or(true);
+    serde_json::json!({ "debridService": service, "debridApiKey": api_key, "autoFetchBr": auto_fetch_br })
 }
 
 /// `String(process.env.DEBRID_ALLOW_ENV_KEY || 'true') === 'true'`: vazio cai no
@@ -212,6 +207,10 @@ fn config_of(opts: &Value) -> DebridConfig {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string(),
+        auto_fetch_br: opts
+            .get("autoFetchBr")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
     }
 }
 
@@ -277,7 +276,11 @@ pub async fn handle(path: &str, query: Option<&str>, ctx: &NativeContext) -> Res
             let (alive, effects) = (url.is_some() || parts.is_some(), ctx.effects.clone());
             tokio::task::spawn_blocking(move || effects.apply_ok(job, alive, unavailable, files));
             match (url, parts) {
-                (Some(url), _) => redirect(&url),
+                (Some(url), _) => {
+                    let response = redirect(&url);
+                    schedule_after_redirect(ctx, &response, &play, &config, &hint);
+                    response
+                }
                 (None, Some(parts)) => disc_parts(&play.info_hash, &parts),
                 (None, None) => still_downloading(),
             }

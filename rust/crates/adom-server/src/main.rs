@@ -30,6 +30,7 @@ mod magnet_bank_status_memo;
 /// Flush dos contadores `meta.*` no KV nativo: a janela de medição do
 /// fallback sobrevive ao deploy (Fatia 0 do corte dos metadados).
 mod meta_metrics_flush;
+mod next_episode_prefetch;
 /// Chave AllDebrid do operador para as rotinas de fundo (varreduras/inventário).
 mod operator_account;
 mod ownership_admin;
@@ -41,6 +42,7 @@ mod resolve_bridge;
 mod resolve_hint;
 mod resolve_native;
 mod resolve_nzb;
+mod resolve_prefetch;
 mod store_admin;
 mod stream;
 mod tail_effects;

@@ -130,9 +130,8 @@ pub fn marker_key(adapter_id: &str, account: &str, info_hash: &str) -> String {
     )
 }
 
-/// Prefetch legado (`autofetch:v3:pf:<conta>:<id>:<s>:<e>`). Só formato: não há
-/// escritor em produção (o consumo morreu com o caminho antigo) e o construtor
-/// TS saiu na leva L6; o formato continua provado por `v3_tests`.
+/// Deduplicação durável do prefetch E+1 (`autofetch:v3:pf:<conta>:<id>:<s>:<e>`).
+/// O gateway reserva a chave antes de iniciar a busca; `v3_tests` fixa o formato.
 pub fn prefetch_key(account: &str, id: &str, season: i64, episode: i64) -> String {
     format!("{NAMESPACE_V3}:pf:{account}:{id}:{season}:{episode}")
 }

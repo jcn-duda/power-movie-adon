@@ -17,6 +17,7 @@ use serde_json::{json, Value};
 use super::*;
 use crate::play_effects_native::{PlayEffects, PlayJob};
 use crate::resolve_native::{self, NativeContext, PlayFuture, PlayResolver};
+use crate::resolve_prefetch::{NextEpisodePrefetch, NextEpisodePrefetchRequest};
 
 const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
 const SECRET: &str = "segredo";
@@ -66,6 +67,15 @@ impl PlayEffects for RecordingEffects {
     }
 }
 
+#[derive(Default)]
+struct RecordingPrefetch(Mutex<Vec<NextEpisodePrefetchRequest>>);
+
+impl NextEpisodePrefetch for RecordingPrefetch {
+    fn schedule(&self, request: NextEpisodePrefetchRequest) {
+        self.0.lock().unwrap().push(request);
+    }
+}
+
 /// Resolvedor que devolve o desfecho fixo e grava o `held` recebido.
 struct FixedResolver {
     outcome: Mutex<Option<Result<PlayOutcome, PlayError>>>,
@@ -97,15 +107,39 @@ impl PlayResolver for FixedResolver {
 }
 
 fn signed(service: &str) -> (String, Option<String>) {
+    signed_episode(service, 2, 5)
+}
+
+fn signed_episode(service: &str, season: i64, episode: i64) -> (String, Option<String>) {
     let segment = encode_config(&json!({ "ds": service, "dk": "chave-do-usuario" }));
     let signer = ResolveSigner {
         prefix: format!("/{segment}"),
         secret: SECRET.into(),
-        season: Some(2),
-        episode: Some(5),
+        season: Some(season),
+        episode: Some(episode),
         imdb_id: Some("tt0944947".into()),
         work_hint: Some(WorkHint {
             names: vec!["Serie".into()],
+            year: Some(2011),
+        }),
+    };
+    let url = signer.url(HASH, false, false);
+    match url.split_once('?') {
+        Some((path, query)) => (path.to_string(), Some(query.to_string())),
+        None => (url, None),
+    }
+}
+
+fn signed_movie(service: &str) -> (String, Option<String>) {
+    let segment = encode_config(&json!({ "ds": service, "dk": "chave-do-usuario" }));
+    let signer = ResolveSigner {
+        prefix: format!("/{segment}"),
+        secret: SECRET.into(),
+        season: None,
+        episode: None,
+        imdb_id: Some("tt0944947".into()),
+        work_hint: Some(WorkHint {
+            names: vec!["Filme".into()],
             year: Some(2011),
         }),
     };
@@ -128,6 +162,8 @@ async fn run(
         resolver,
         bridge,
         effects,
+        is_get: true,
+        prefetch: None,
     };
     let response = resolve_native::handle(&path, query.as_deref(), &ctx).await;
     let status = response.status();
@@ -137,6 +173,9 @@ async fn run(
         .to_bytes();
     (status, String::from_utf8_lossy(&bytes).into_owned())
 }
+
+#[path = "resolve_prefetch_tests.rs"]
+mod prefetch_tests;
 
 /// O efeito do sucesso vai numa task: espera curta até ele chegar.
 async fn espera_ok(effects: &RecordingEffects) {

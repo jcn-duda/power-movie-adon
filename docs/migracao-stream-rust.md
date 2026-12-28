@@ -65,7 +65,9 @@ config e o resto, em boa parte, pontes `*-native.ts` e schemas da config ao vivo
   desligado pelo usuário) não chegava ao lote — 19 downloads na Premiumize
   numa rajada com `ab=0`; o TS não chamava o Chupim. O lote agora só sai sem
   o opt-out explícito (`EffectContext::autofetch_opt_out`). O prefetch do
-  próximo episódio (`DEBRID_PREFETCH_NEXT_EP` no TS) nunca foi portado.
+  próximo episódio agora é agendado pelo gateway após GET de série resolvido
+  em 302 (`DEBRID_PREFETCH_NEXT_EP`, default OFF). Reusa o orquestrador e o
+  tail atuais; `ab=0`, worker desligado e serviços sem cacheCheck bloqueiam.
   As duas divergências antigas da Leva C1 (fill no RD e `readded`) já
   estavam fechadas desde `2a5ea72b` (2026-10-29);
 - o oráculo dos goldens é a tag `oraculo-esm` desde 2026-12-09 (o branch `esm`

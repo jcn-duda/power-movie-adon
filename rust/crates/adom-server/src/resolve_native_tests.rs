@@ -34,16 +34,19 @@ fn sem_servico_ou_chave_nao_ha_adaptador() {
     assert!(!DebridConfig {
         service: "premiumize".into(),
         api_key: String::new(),
+        auto_fetch_br: true,
     }
     .has_adapter());
     assert!(!DebridConfig {
         service: "stremthru".into(),
         api_key: "k".into(),
+        auto_fetch_br: true,
     }
     .has_adapter());
     assert!(DebridConfig {
         service: "premiumize".into(),
         api_key: "k".into(),
+        auto_fetch_br: true,
     }
     .has_adapter());
 }

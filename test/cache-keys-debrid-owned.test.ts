@@ -196,9 +196,9 @@ test('autofetch inteiro é do núcleo: pf: e probe: também são estrangeiros no
   // `MagnetStateStore` (`putCounts`/`counts` em `magnet_meta.rs`) e o Node só
   // chega lá pela ponte.
   // `autofetch` FECHOU (L6) pelos dois últimos resíduos: `probe:` (a sonda é
-  // 100% nativa desde a B4, `probe_step.rs`) e `pf:` (prefetch aposentado; o
-  // construtor `prefetchKey` saiu do TS e o formato segue provado em
-  // `v3::prefetch_key` + `v3_tests`). `sup:` já estava nos prefixos nativos.
+  // 100% nativa desde a B4, `probe_step.rs`) e `pf:` (prefetch E+1 gravado no
+  // gateway; o formato segue provado em `v3::prefetch_key` + `v3_tests`).
+  // `sup:` já estava nos prefixos nativos.
   assert.equal(RUST_OWNED.includes('autofetch'), true, 'autofetch inteiro é do núcleo');
   assert.equal(isRustOwned('autofetch'), true, 'isRustOwned reconhece autofetch');
   const supPrefix = `${prefix('autofetch')}sup:`;

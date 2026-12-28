@@ -512,6 +512,12 @@ o resto do código não conhece serviço específico. Resolução só no **play*
   ela a evicção F6 nunca tira o fallback drenado da conta.
   `ab=0` na URL (usuário desligou o download) **não emite o lote**
   (`EffectContext::autofetch_opt_out`); ausente segue o operador.
+  O prefetch E+1 é separado: `DEBRID_PREFETCH_NEXT_EP` (default `false`)
+  agenda uma busca nativa só após GET de série resolvido em 302; o worker
+  precisa estar em `on`, `ab=0` veta, `cacheCheck` precisa ser honesto e a chave
+  `autofetch:v3:pf:` limita repetição por conta/episódio pelo TTL de 12 h.
+  O cache fresco e a coleta em voo são respeitados; a busca de fundo não
+  encadeia outro prefetch.
   Fim do lote: a sobra da checagem (na AllDebrid checar é upload) passa pela
   checagem + limpeza da busca (`release_check`, fatos do feed nativo); no boot
   o `adhold` marcado `by:"chupim"` sem marker é órfão e é solto.

@@ -236,9 +236,9 @@ const prefix = (ns: keyof typeof NAMESPACE_VERSIONS) => `${ns}:${NAMESPACE_VERSI
 // `autofetch` (L6) entrou pela Definição de Pronto (§9) com o namespace INTEIRO:
 // a fila (`q:`), o marker (`m:`), a blacklist (`dead:`), a evidência (`er:`), o
 // snapshot (`lot:`), o registro por obra (`o:`) e a represa (`sup:`) já eram da
-// ponte, e `pf:` (prefetch E+1, aposentado na B4) perdeu o construtor TS na L6 —
-// o formato segue provado no Rust (`v3::prefetch_key` + `v3_tests`). Sem nenhuma
-// chave viva do Node restante, o namespace fecha inteiro. Catraca:
+// ponte. O prefetch E+1 voltou no gateway: `pf:` é reservado em Rust com
+// `v3::prefetch_key` e provado por `v3_tests`; o Node não o lê nem escreve.
+// Sem nenhuma chave viva do Node restante, o namespace fecha inteiro. Catraca:
 // `test/cache-keys-debrid-owned.test.ts`.
 //
 // `rdq` (Fase 1 do warmer RD) entra pelo namespace INTEIRO: a fila
@@ -315,9 +315,8 @@ const RUST_OWNED = Object.freeze([
 //      saíram por falta de chamador, e o que existe é a porta napi
 //      `autofetchV3Probe*` de `rust-autofetch.ts`, que é do worker e passa longe
 //      do `cache.get`/`peek`.
-//   `pf:` — prefetch E+1 aposentado na B4; sobreviveu só o CONSTRUTOR de chave
-//      (`prefetchKey`), sem escritor, leitor ou TTL. Ele saiu na L6 e o formato
-//      continua provado do lado nativo (`v3::prefetch_key` + `v3_tests`).
+//   `pf:` — prefetch E+1 é gravado pelo gateway após play; o Node não tem
+//      leitor/escritor. A reserva e o TTL usam `v3::prefetch_key` + NativeKv.
 // Com o namespace inteiro em `RUST_OWNED`, os dois prefixos são estrangeiros no
 // L1 por `isRustOwned` e não precisam de entrada própria aqui.
 // `autofetch-worker:v1:` é namespace separado do `cfg:v1:autofetch` do painel:

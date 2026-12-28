@@ -371,6 +371,11 @@ fn read_row(conn: &Connection, key: &str) -> Result<Option<(String, Option<i64>)
     Ok(row)
 }
 
+#[path = "kv_reservation.rs"]
+mod reservation;
+#[cfg(test)]
+#[path = "kv_reservation_tests.rs"]
+mod reservation_tests;
 #[cfg(test)]
 #[path = "kv_tests.rs"]
 mod tests;

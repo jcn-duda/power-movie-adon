@@ -54,13 +54,7 @@ impl Orchestrator {
                     deadline_at: None,
                     fence,
                 };
-                let in_flight = this.in_flight.clone();
-                in_flight
-                    .coalesce(&key, || {
-                        let this = this.clone();
-                        async move { this.run_search(input).await }
-                    })
-                    .await;
+                this.run_background_search(input).await;
             }
             this.refreshing.lock().expect("refreshing").remove(&key);
         });

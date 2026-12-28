@@ -1355,9 +1355,12 @@ próxima vez. Travas e arquitetura atuais (invariante 6):
   cabeça e reprocessá-la a cada recheck — o giro infinito era bug real;
 - downloads lentos migram para o ciclo de **settle** (`DEBRID_AUTO_FETCH_SETTLE_MS`)
   até o TTL (`autoFetchTtl`), limitado por LRU (`DEBRID_AUTO_FETCH_SETTLE_MAX_LOTS`);
-- **prefetch de série** — **morto**: o Node disparava em background a busca do
-  `E+1` dedupada por `autofetch:v3:pf:` (TTL 12h); hoje a chave só tem formato
-  (`adom-autofetch/src/v3/mod.rs:132-134`, `prefetchKey` sem chamador);
+- **prefetch de série** — após GET de play resolvido em 302, o gateway pode
+  buscar E+1 em fundo (`DEBRID_PREFETCH_NEXT_EP`, default OFF). Exige worker
+  `AUTOFETCH_WORKER=on`, `ab` ligado e serviço com cacheCheck honesto; a busca
+  preserva a config do usuário, respeita SWR/coalescing e não dispara outra.
+  `autofetch:v3:pf:` deduplica por conta/obra/episódio com TTL configurável
+  (`DEBRID_PREFETCH_TTL`, default 12h); cache fresco não é coletado de novo.
 - nunca entra no caminho da resposta — erro só vira log.
 
 **`torrentStatus` é honesto por serviço, como o `cacheCheck`.** O recheck pede a
