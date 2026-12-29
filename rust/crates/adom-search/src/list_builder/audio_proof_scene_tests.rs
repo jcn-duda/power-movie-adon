@@ -233,9 +233,12 @@ fn yts_gringo_republicado_por_site_br_so_vale_br_em_obra_nacional() {
     let rocky = || titles("I Play Rocky", "Eu Sou o Rocky", "I Play Rocky");
     let dn = "I+Play+Rocky+(2026)+2160p+WEBRip+5.1+10Bit+x265+-YTS";
     assert!(!br("Eu Sou o Rocky (2026)", dn, true, rocky()));
-    // Sem promessa de dublado o post segue BR: virar global com 1 seeder o
-    // tiraria da lista de quem usa P2P.
-    assert!(br("Eu Sou o Rocky (2026)", dn, false, rocky()));
+    // O item REAL da VPS: título seco e sem herança (o post do acervo diz
+    // LEGENDADO). Sem este caso a correção passou nos testes e não na produção.
+    assert!(!br("Eu Sou o Rocky (2026)", dn, false, rocky()));
+    // Outro grupo sem promessa de dublado segue BR.
+    let ntb = "I.Play.Rocky.2026.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb";
+    assert!(br("Eu Sou o Rocky (2026)", ntb, false, rocky()));
     assert!(!br(
         "Eu Sou o Rocky (2026) [1080p DUAL 2.36 GB]",
         dn,

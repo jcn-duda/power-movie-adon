@@ -155,7 +155,9 @@ const ORIGINAL_AUDIO_GROUPS: &[&str] = &["yts", "yify"];
 /// - obra nacional, `dn` com sinal de português e grupo de áudio original
 ///   (YTS/YIFY) preservam — menos em obra de original inglês, onde o rip YTS é
 ///   o áudio inglês: "Eu Sou o Rocky (2026)" do NerdFilmes era o `-YTS` gringo
-///   e abria a lista como BR (2026-12-28). O `dn` com domínio de site que
+///   e abria a lista como BR (2026-12-28), sem nem prometer dublado — por isso
+///   o YTS dispensa a promessa e os outros grupos não (virar global com 1
+///   seeder tiraria 767 posts de quem usa P2P). O `dn` com domínio de site que
 ///   reempacota ("VAMOSTORRENT.COM", "HIDRATORRENTS.ORG") preserva. Simulado em 219.761 releases BR do acervo: nenhuma
 ///   obra nacional perde a origem.
 fn en_scene_dn_vetoes_br(
@@ -169,7 +171,15 @@ fn en_scene_dn_vetoes_br(
     if item.pt_original_work || has_pt_signs(dn) {
         return false;
     }
-    if !(is_dub_label(audio_from_title(title)) || item.bank_br_dub) {
+    let group = strong_en_scene_mark(dn, pt, en);
+    let is_yts = group.is_some_and(|g| ORIGINAL_AUDIO_GROUPS.contains(&g));
+    // Domínio no `dn` = site que reempacota, pode ter trocado o áudio.
+    let dn_lower = dn.to_ascii_lowercase();
+    let repacked = ["torrent", ".com", ".org", ".net"]
+        .iter()
+        .any(|mark| dn_lower.contains(mark));
+    let foreign_yts = is_yts && item.en_original_work && !repacked;
+    if !(is_dub_label(audio_from_title(title)) || item.bank_br_dub || foreign_yts) {
         return false;
     }
     let normalized = normalize_title(title);
@@ -179,8 +189,7 @@ fn en_scene_dn_vetoes_br(
     if announces_original || !dn_contradicts_dub_claim(dn, enabled, pt, en) {
         return false;
     }
-    (item.en_original_work && !dn.to_ascii_lowercase().contains("torrent"))
-        || !strong_en_scene_mark(dn, pt, en).is_some_and(|g| ORIGINAL_AUDIO_GROUPS.contains(&g))
+    foreign_yts || !is_yts
 }
 
 /// `config.audioAudit` do Node (`src/config/audit.ts`): mesmas listas e o
