@@ -121,7 +121,8 @@ pub use br_pool_selection::picks::{
 };
 pub use br_pool_selection::{
     any_dubbed_pool, br_dubbed_pool, fallback_blocked, is_autofetch_target_quality,
-    pick_br_dubbed_by_target_qualities, top_seeded_pool, PoolOptions, PoolStream,
+    pick_br_dubbed_by_target_qualities, seeders_from_name, top_seeded_pool, PoolOptions,
+    PoolStream,
 };
 
 // ── catalog_year ──────────────────────────────────────────────────────

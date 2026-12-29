@@ -172,7 +172,9 @@ fn seeders_re() -> &'static Regex {
     })
 }
 
-fn seeders_from_name(name: &str) -> i64 {
+/// Seeders do rótulo (`👤 40`, `👤 ~4`); 0 sem número. O `sort_and_limit` apaga
+/// o `_seeders` no fim, então é daqui que o lote do Chupim lê.
+pub fn seeders_from_name(name: &str) -> i64 {
     seeders_re()
         .captures(name)
         .and_then(|c| c.get(1))

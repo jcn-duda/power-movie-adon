@@ -507,6 +507,11 @@ o resto do código não conhece serviço específico. Resolução só no **play*
   (`enqueue_drain_obra.rs`; teto fechado = adiado, recusa devolve a vaga) e,
   no aceite, grava o registro `o:` e a meta do marker da AllDebrid — sem
   ela a evicção F6 nunca tira o fallback drenado da conta.
+  **Último recurso** (`enqueue_last_resort.rs`): filme que só existe em torrent sem
+  resolução no nome baixa UM, o maior, se não há dublado, nada em cache nem
+  candidato com resolução aceita. Não vale para série nem com `dubbedOnly`; mantém
+  piso de seeders, teto de GB e veto a REMUX/CAM
+  (`DEBRID_AUTO_FETCH_SEEDS_UNKNOWN_QUALITY=false` desliga).
   `ab=0` na URL (usuário desligou o download) **não emite o lote**
   (`EffectContext::autofetch_opt_out`); ausente segue o operador.
   O prefetch E+1 é separado: `DEBRID_PREFETCH_NEXT_EP` (default `false`)
@@ -913,9 +918,10 @@ Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
   Kakushigoto") e punha 145 releases `Dual` como BR. `has_pt_signs_for_dual` exige
   outra preposição junto; o `is_br` já gravado no acervo/índice (só sobe) é
   desmentido na leitura (`dual_with_only_repeated_no`), menos em card de site BR.
-- Site BR republica rip gringo: o `dn=` de cena EN tira o "BR". A exceção do YTS/YIFY
-  só vale se a obra não é de original inglês (`RawItem::en_original_work`, pelos
-  títulos da obra); "LEGENDADO" no post preserva a origem.
+- Site BR republica rip gringo: o `dn=` de cena EN tira o "BR" de quem promete
+  dublado. YTS/YIFY em obra de original inglês (`RawItem::en_original_work`, pelos
+  títulos da obra) perde mesmo sem prometer; "LEGENDADO" no post e `dn` com domínio
+  de site que reempacota preservam, e obra nacional com YTS também.
 - "Temporada Completa" no singular é pack de **uma** temporada.
 - Cinemeta e TMDB com anos a mais de 2 de distância: o filtro aceita os DOIS
   (`altYear`, `catalog-year.ts`) — Monster: global "2018", BR "2021". Filme de

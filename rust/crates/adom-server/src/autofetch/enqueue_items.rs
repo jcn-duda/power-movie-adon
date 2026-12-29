@@ -70,6 +70,12 @@ pub(super) struct Item {
     pub(super) slot_limit: Option<i64>,
 }
 
+/// O `sort_and_limit` apaga o `_seeders` antes do lote; o rótulo é a fonte.
+fn label_seeders(name: &Option<String>) -> Option<i64> {
+    let seeders = adom_core::seeders_from_name(name.as_deref()?);
+    (seeders > 0).then_some(seeders)
+}
+
 impl Item {
     fn parse(raw: &Value) -> Option<Self> {
         let info_hash = raw.get("infoHash")?.as_str()?.to_ascii_lowercase();
@@ -77,6 +83,14 @@ impl Item {
             return None;
         }
         let text = |key: &str| raw.get(key).and_then(Value::as_str).map(str::to_string);
+        // A busca manda `f64` (`4.0`) e o `as_i64` seco devolve `None` para
+        // float: o tamanho medido chegava vazio e a régua caía no texto do
+        // título (Night Life 1989, 2026-12-28).
+        let int = |key: &str| {
+            let value = raw.get(key)?;
+            let real = || value.as_f64().filter(|n| n.is_finite());
+            value.as_i64().or_else(|| real().map(|n| n.trunc() as i64))
+        };
         Some(Self {
             info_hash,
             title: text("title"),
@@ -84,9 +98,9 @@ impl Item {
             quality: text("_quality"),
             indexer: text("_indexer"),
             tracker: text("_tracker"),
-            size: raw.get("_size").and_then(Value::as_i64),
-            pack_bytes: raw.get("_packBytes").and_then(Value::as_i64),
-            seeders: raw.get("_seeders").and_then(Value::as_i64),
+            size: int("_size"),
+            pack_bytes: int("_packBytes"),
+            seeders: int("_seeders").or_else(|| label_seeders(&text("name"))),
             br: raw.get("_br").and_then(Value::as_bool).unwrap_or(false),
             dubbed: raw.get("_dubbed").and_then(Value::as_bool).unwrap_or(false),
             dub_claim: raw
