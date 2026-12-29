@@ -115,6 +115,13 @@ impl CrawlPageEngine {
                 "desafio cloudflare no direto (perfil sem flare)".to_string(),
             ));
         }
+        // Sitemap `.xml` desafiado: tenta aquecer a origem HTML e, se isso
+        // falhar, cai no Flare da própria URL (medido 2026-12-29, Vaca/Rede).
+        if sitemap_xml::is_sitemap_xml_url(url) {
+            return self
+                .retry_challenged_sitemap(url, profile, accept, cost)
+                .await;
+        }
         self.escalate_via_flare(url, cost)
             .await
             .map_err(FetchError::Msg)
@@ -122,10 +129,10 @@ impl CrawlPageEngine {
 
     /// Texto do crawl FORA do parser de página (sitemap da descoberta).
     ///
-    /// Mesmo caminho da página — direto e escalada ao solver com desafio — para
-    /// reusar a sessão `cf_clearance` quente e não abrir uma segunda política de
-    /// desafio no mesmo processo. O custo por hop é medido e descartado: quem
-    /// cobra a descoberta no teto por hora é UMA chamada = uma requisição.
+    /// Mesmo caminho da página — direto primeiro, sessão `cf_clearance` quente.
+    /// URL `.xml` desafiada tenta a origem HTML e, se o retry falhar, o Flare
+    /// da própria URL. O custo por hop é medido e descartado: quem cobra a
+    /// descoberta no teto por hora é UMA chamada = uma requisição.
     pub async fn fetch_crawl_text(
         &self,
         site_id: &str,
@@ -143,6 +150,17 @@ impl CrawlPageEngine {
 
     /// UM pedido ao solver, serializado na faixa única, com a solução validada.
     async fn escalate_via_flare(&self, url: &str, cost: &Arc<AtomicU32>) -> Result<String, String> {
+        let solution = self.solve_via_flare(url, cost).await?;
+        self.store_session(url, &solution);
+        Ok(solution.body)
+    }
+
+    /// Solve sem gravar sessão: o sitemap recusa host final de outro site.
+    async fn solve_via_flare(
+        &self,
+        url: &str,
+        cost: &Arc<AtomicU32>,
+    ) -> Result<flare::FlareSolution, String> {
         let now = now_ms();
         if now < self.solver_off_until.load(Ordering::SeqCst) {
             return Err("flaresolverr indisponível (cooldown)".to_string());
@@ -161,8 +179,8 @@ impl CrawlPageEngine {
                 return Err(format!("flare: {e}"));
             }
         };
-        // Régua estrita do TS (`isVacaChallenge`): a frouxa casa o script `/jsd/`
-        // de telemetria de qualquer página do Cloudflare e descartava o solve.
+        // Régua estrita: a frouxa casa `/jsd/` e `scripts/precursor/` da página
+        // já resolvida (Vaca 2026-12-29) e descartava o solve.
         if flare::is_direct_challenge(200, &HashMap::new(), &solution.body) {
             // Desafio persistente É FALHA, sem laço: o cookie de uma solução que
             // ainda é o desafio envenenaria a página seguinte.
@@ -171,8 +189,7 @@ impl CrawlPageEngine {
             }
             return Err("desafio não resolvido pelo flaresolverr".to_string());
         }
-        self.store_session(url, &solution);
-        Ok(solution.body)
+        Ok(solution)
     }
 
     /// Memoriza `cf_clearance` + User-Agent no host pedido e no resolvido.
@@ -266,10 +283,10 @@ impl PageEngine for CrawlPageEngine {
 /// `cf-mitigated` é a prova que o body sozinho não dá.
 fn response_is_challenge(r: &FetchResponse) -> bool {
     // Régua estrita do TS (status 2xx/403/503, `cf-mitigated`, script do desafio
-    // fora de `/jsd/`, `_cf_chl_opt`, espera + challenges.cloudflare.com). A
-    // frouxa marcava como desafio TODA página do comando (200 com o script
-    // `/cdn-cgi/challenge-platform/scripts/jsd/main.js` de telemetria), e o
-    // perfil sem Flare recusava a página inteira.
+    // fora de `/jsd/` e `scripts/precursor/`, `_cf_chl_opt`, espera +
+    // challenges.cloudflare.com). A frouxa marcava como desafio TODA página do
+    // comando (200 com o script `/jsd/` de telemetria), e o perfil sem Flare
+    // recusava a página inteira.
     flare::is_direct_challenge(r.status, &r.headers, &r.body)
 }
 
@@ -363,6 +380,10 @@ impl crate::gate::FlareProbe for CrawlPageEngine {
 
 #[path = "page_engine_vaca.rs"]
 mod vaca;
+
+/// Sitemap `.xml` desafiado: origem HTML e, se falhar, Flare da URL (catraca).
+#[path = "page_engine_sitemap.rs"]
+mod sitemap_xml;
 
 #[cfg(test)]
 #[path = "page_engine_tests.rs"]

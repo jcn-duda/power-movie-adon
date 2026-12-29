@@ -1,4 +1,10 @@
 ---
+# Rebase 2026-12 sobre o card da Jackett v0.25.350: o upstream tirou `imdbid`
+# do movie-search, passou keywords para `.Keywords` e filtrou as linhas com
+# `andmatch`. Mantemos o `andmatch` e o restante novo. O bloco de headers
+# continua local: sem ele o cliente HTTP do Jackett toma 403 do JSD. O path e
+# o modo ainda usam IMDBID — política local da busca por id, que o stock
+# deixou de publicar.
 id: therarbg
 name: TheRARBG
 description: "TheRARBG is a Public site inspired by RARBG.to for MOVIES / TV / GENERAL"
@@ -80,6 +86,8 @@ search:
 
   rows:
     selector: results
+    filters:
+      - name: andmatch
 
   fields:
     category:

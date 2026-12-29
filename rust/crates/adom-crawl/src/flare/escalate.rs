@@ -93,7 +93,8 @@ pub async fn fetch_text_crawl_accept(
 
                 // Verifica se o body retornado ainda é desafio, com a mesma régua
                 // estrita da ida (`isChallenge` do `createFetchTextCrawl`): a frouxa
-                // casava o script `/jsd/` da página já resolvida e descartava o solve.
+                // casava os scripts `/jsd/` e `scripts/precursor/` da página já
+                // resolvida e descartava o solve (Vaca 2026-12-29).
                 if is_direct_challenge(200, &HashMap::new(), &solution.body) {
                     // Desafio não resolvido — limpa sessões
                     if let Ok(mut sessions) = deps.sessions.lock() {
@@ -207,9 +208,12 @@ pub fn is_direct_challenge(status: u16, headers: &HashMap<String, String>, body:
     if trimmed.starts_with('{') || trimmed.starts_with('[') {
         return false;
     }
-    // O `is_cloudflare_challenge` casa qualquer `challenge-platform`, inclusive o
-    // script `/jsd/` de telemetria que página normal do Cloudflare carrega: num
-    // 200 isso mandaria toda busca ao FlareSolverr. Aqui vale a régua exata do TS.
+    // O `is_cloudflare_challenge` casa qualquer `challenge-platform`, inclusive os
+    // scripts `/jsd/` e `scripts/precursor/` de telemetria que página normal do
+    // Cloudflare carrega: num 200 isso mandaria toda busca ao FlareSolverr. O
+    // precursor medido em 2026-12-29 na homepage 200 da Vaca fazia o solve ser
+    // descartado como "desafio não resolvido". Continua desafio: orchestrate/
+    // chl_page, `_cf_chl_opt`, Just a moment + challenges.cloudflare.com.
     static PLATFORM_SRC: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
             r#"(?i)<script\b[^>]*\bsrc\s*=\s*["'][^"']*/cdn-cgi/challenge-platform/([^"']*)"#,
@@ -223,10 +227,10 @@ pub fn is_direct_challenge(status: u16, headers: &HashMap<String, String>, body:
     });
     static CF_HOST: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?i)challenges\.cloudflare\.com").expect("regex do host"));
-    PLATFORM_SRC
-        .captures_iter(body)
-        .any(|c| !c[1].contains("/jsd/"))
-        || CHL_OPT.is_match(body)
+    PLATFORM_SRC.captures_iter(body).any(|c| {
+        let path = c[1].to_ascii_lowercase();
+        !path.contains("/jsd/") && !path.contains("scripts/precursor/")
+    }) || CHL_OPT.is_match(body)
         || (WAIT_PAGE.is_match(body) && CF_HOST.is_match(body))
 }
 
@@ -281,6 +285,19 @@ mod tests {
     fn script_jsd_de_telemetria_nao_e_desafio() {
         let ok = "<html><script src=\"/cdn-cgi/challenge-platform/scripts/jsd/main.js\"></script>\
             <h2>Batman</h2></html>";
+        assert!(!is_direct_challenge(200, &no_headers(), ok));
+        let chl =
+            "<script src=\"/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1\"></script>";
+        assert!(is_direct_challenge(403, &no_headers(), chl));
+    }
+
+    /// Homepage 200 da Vaca (2026-12-29) ainda traz `scripts/precursor/` depois
+    /// do Flare, sem `_cf_chl_opt` nem "Just a moment". Não é desafio.
+    #[test]
+    fn script_precursor_de_telemetria_nao_e_desafio() {
+        let ok = "<html><title>Vaqueiro Filmes</title>\
+            <script src=\"/cdn-cgi/challenge-platform/scripts/precursor/main.js?ray=abc\"></script>\
+            </html>";
         assert!(!is_direct_challenge(200, &no_headers(), ok));
         let chl =
             "<script src=\"/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1\"></script>";

@@ -7,15 +7,18 @@
 
 FROM caddy:2-alpine AS caddy
 
-# Pin deliberado: v0.25.112-ls60 (build 2026-12-08; antes v0.24.3073-ls38, de
-# 2026-11-16). O auto-update fica desligado em runtime (--NoUpdates no entrypoint),
-# então subir de versão é trocar este digest e rebuildar — nunca deixar o
-# `latest` mudar o deploy sozinho. Depois do rebuild confira no log que as
-# definitions BR ainda carregam: "Loaded N Cardigann indexers" e os ids na lista
-# (bludv-cardigann, comandotorrents, nerdfilmes, torrentdosfilmesv2, vacatorrent,
-# redetorrent-cardigann, apachetorrent-cardigann, hdrtorrent-cardigann,
-# torrentgalaxy-cardigann).
-FROM lscr.io/linuxserver/jackett@sha256:ee7c9a3391a395673b2c743b5799df5652a3f2f63d709933248138634e38cafd AS jackett
+# Pin deliberado: v0.25.350 (digest de índice multi-arch, 2026-12; antes
+# v0.25.112-ls60, de 2026-12-08). O auto-update fica desligado em runtime
+# (--NoUpdates no entrypoint), então subir de versão é trocar este digest e
+# rebuildar — nunca deixar o `latest` mudar o deploy sozinho. Depois do rebuild
+# confira no log que as definitions BR ainda carregam: "Loaded N Cardigann
+# indexers" e os ids na lista (bludv-cardigann, comandotorrents, nerdfilmes,
+# torrentdosfilmesv2, vacatorrent, redetorrent-cardigann,
+# apachetorrent-cardigann, hdrtorrent-cardigann, torrentgalaxy-cardigann).
+# EZTV: a 0.25.350 não traz `eztv.yml` (saiu do upstream) e some do catálogo
+# automático (`JACKETT_INDEXERS` vazio). Sem substituto — não aposentar por
+# rename nem estacionar um arquivo que a imagem já não tem.
+FROM lscr.io/linuxserver/jackett@sha256:5ce159d4e2e974c48857a4d379e5de6ba5dd28463885837d38445ad28ef461cf AS jackett
 
 # Atualize o digest deliberadamente; nunca deixe uma mudança em `latest` alterar
 # o deploy sem revisão, como já fazemos com o Jackett acima. Pin: v3.5.2
@@ -108,12 +111,10 @@ COPY jackett-bludv/hdrtorrent-cardigann.yml /app/Jackett/Definitions/hdrtorrent-
 # Cloudflare (200 com 0 itens), então a busca passa pelo resolver local
 # (porta 8708) — mesmo padrão das outras definições Cardigann locais.
 COPY jackett-bludv/torrentgalaxy-cardigann.yml /app/Jackett/Definitions/torrentgalaxy-cardigann.yml
-# KickAss (global): o `links[0]` upstream é `kickass.ws`, que virou parking
-# page da Namecheap — 200 com zero itens, sem erro. O override local tira o
-# link de `links` E o põe em `legacylinks`, que é o que faz o Jackett resetar o
-# `sitelink` já gravado em /config (sem isso o override não age em instalação
-# existente). Medido em 2026-12-09: 0 → 85 releases em `matrix`.
-COPY jackett-bludv/kickasstorrents-ws.yml /app/Jackett/Definitions/kickasstorrents-ws.yml
+# KickAss (global): o override local da v0.25.112 saiu. Desde a v0.25.350 o
+# upstream já tira `kickass.ws` de `links` e o põe em `legacylinks` (junto com
+# `kick4ss.com`) e atualiza os espelhos (`kickasst.net` primeiro) — o mesmo
+# reset do `sitelink` gravado em /config que o override fazia.
 
 # --- FlareSolverr: scripts são puro python; o chromedriver glibc da imagem
 # oficial NÃO roda em alpine. O código checa exatamente /app/chromedriver,
