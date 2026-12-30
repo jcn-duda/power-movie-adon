@@ -8,17 +8,12 @@ use std::time::{Duration, Instant};
 use tokio::sync::watch;
 use url::Url;
 
+use super::gate_cache::CACHE;
 use super::gate_links::{in_gate_hosts, is_gate_url, safe_gate_url};
 use super::gate_transport::{
     at_regex, check_allowed, is_voucher_url, FlareGetResult, GateError, GateResult, GateTransport,
     UrlGuard,
 };
-
-/// Cache de sucesso (30 min). Falha NUNCA entra aqui.
-static CACHE: LazyLock<Mutex<HashMap<String, (String, Instant)>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
-const CACHE_TTL_SECS: u64 = 30 * 60;
-const MAX_CACHE: usize = 128;
 
 /// Coalescing por URL do gate. Usa watch channel para evitar corrida no Notify.
 static IN_FLIGHT: LazyLock<Mutex<HashMap<String, Arc<InFlight>>>> =
@@ -241,7 +236,7 @@ pub async fn resolve_gate_magnet(
         .ok_or_else(|| GateError::refused("botao invalido"))?;
     let key = gate.to_string();
 
-    if let Some(hit) = cache_get(&key) {
+    if let Some(hit) = CACHE.get(&key) {
         return Ok(hit);
     }
 
@@ -313,44 +308,19 @@ async fn run_spawned(
     .await;
     let result = match out {
         Ok(Ok(magnet)) => {
-            cache_set(&key, &magnet);
+            CACHE.set(&key, &magnet);
             Ok(magnet)
         }
         Ok(Err(e)) => Err(e),
         Err(_) => Err(GateError::Cancelled),
     };
+    let paid = result.is_ok();
     IN_FLIGHT.lock().unwrap().remove(&key);
     let _ = flight.tx.send(Some(result));
-}
-
-fn cache_get(key: &str) -> Option<String> {
-    CACHE.lock().unwrap().get(key).and_then(|(m, exp)| {
-        if Instant::now() < *exp {
-            Some(m.clone())
-        } else {
-            None
-        }
-    })
-}
-
-fn cache_set(key: &str, magnet: &str) {
-    let mut c = CACHE.lock().unwrap();
-    let now = Instant::now();
-    c.retain(|_, (_, e)| now < *e);
-    while c.len() >= MAX_CACHE {
-        if let Some(k) = c.keys().next().cloned() {
-            c.remove(&k);
-        } else {
-            break;
-        }
+    if paid {
+        // Depois de responder: o disco nunca atrasa quem espera o magnet.
+        let _ = tokio::task::spawn_blocking(|| CACHE.save()).await;
     }
-    c.insert(
-        key.to_string(),
-        (
-            magnet.to_string(),
-            now + Duration::from_secs(CACHE_TTL_SECS),
-        ),
-    );
 }
 
 /// Leitura do cache com a MESMA chave do `resolve_gate_magnet` (validacao +
@@ -363,7 +333,7 @@ pub fn gate_cache_lookup(gate_url: &str, post_url: &str) -> Result<Option<String
     }
     let gate = safe_gate_url(gate_url, Some(post_url))
         .ok_or_else(|| GateError::refused("botao invalido"))?;
-    Ok(cache_get(gate.as_ref()))
+    Ok(CACHE.get(gate.as_ref()))
 }
 
 /// Prefetch fire-and-forget (mesma admissao do play).

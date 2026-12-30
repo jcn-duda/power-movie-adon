@@ -37,6 +37,8 @@ mod card;
 mod feed;
 #[path = "bludv_gate.rs"]
 mod gate;
+#[path = "bludv_gate_cache.rs"]
+pub mod gate_cache;
 #[path = "bludv_gate_flow.rs"]
 pub mod gate_flow;
 #[path = "bludv_gate_links.rs"]

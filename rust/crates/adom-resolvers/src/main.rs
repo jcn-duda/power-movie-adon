@@ -54,6 +54,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             continue;
         }
         let (name, port) = parse_entry(entry)?;
+        if name == "bludv" {
+            adom_resolvers::sites::bludv::gate_cache::enable_persistence();
+        }
         let site_url = site_url_env(&name);
         let mirrors = site_mirrors_env(&name);
         // Mesmo `selfUrl` que o Node monta para o profile TS (`br-resolvers.ts`),
