@@ -20,12 +20,12 @@ fn vacatorrent_has_flare() {
 
 /// Host vivo do Nerd fica no topo de `candidate_hosts` (primeiro candidato).
 #[test]
-fn nerdfilmes_nerdtorrents_e_primeiro_candidato() {
+fn nerdfilmes_nerdtorrents2_e_primeiro_candidato() {
     let cfg = site_network_config("nerdfilmes").expect("nerdfilmes no registry");
     assert_eq!(
         cfg.candidate_hosts.first().map(String::as_str),
-        Some("nerdtorrents.org"),
-        "nerdtorrents.org deve ser o primeiro candidate_host"
+        Some("nerdtorrents2.net"),
+        "nerdtorrents2.net deve ser o primeiro candidate_host"
     );
 }
 
@@ -56,6 +56,8 @@ fn registry_tem_dominio_vivo_dos_profiles_ts() {
         ("nerdfilmes", "terrafilmes.com"),
         // 2026-12-25: www.terrafilmes.com → 301 → nerdtorrents.org.
         ("nerdfilmes", "nerdtorrents.org"),
+        // 2026-12-29: nerdtorrents.org → 301 → nerdtorrents2.net.
+        ("nerdfilmes", "nerdtorrents2.net"),
         ("bludv-cardigann", "bludvfilmes1.xyz"),
         ("bludv-cardigann", "bludvfilmes2.xyz"),
         ("bludv-cardigann", "bludv2.com"),
