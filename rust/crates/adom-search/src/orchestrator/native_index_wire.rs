@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use adom_core::{magnet_display_name, InstantItem, PoolCoverageItem};
 use serde_json::{json, Map};
 
-use crate::raw_item::RawItem;
+use crate::raw_item::{known_size, RawItem};
 
 use super::index_source::{IndexedReleaseWire, MagnetBankSource};
 
@@ -51,7 +51,7 @@ pub(super) fn release_to_raw(release: &IndexedReleaseWire, from_snapshot: bool) 
         title: Some(release.title.clone()),
         info_hash: Some(release.hash.clone()),
         seeders: Some(release.seeders as f64),
-        size_bytes: release.size.map(|size| size as f64),
+        size_bytes: known_size(release.size.map(|size| size as f64)),
         indexer: Some(release.indexer.clone()),
         tracker: release
             .tracker
@@ -109,7 +109,7 @@ pub(super) fn instant_to_raw(item: &InstantItem) -> RawItem {
         info_hash: Some(item.info_hash.clone()),
         magnet: item.magnet.clone(),
         seeders: Some(item.seeders as f64),
-        size_bytes: item.size.map(|size| size as f64),
+        size_bytes: known_size(item.size.map(|size| size as f64)),
         indexer: Some(item.indexer.clone()),
         tracker: (!item.tracker.is_empty()).then(|| item.tracker.clone()),
         is_br: item.is_br,

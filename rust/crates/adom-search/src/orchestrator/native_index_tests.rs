@@ -374,3 +374,19 @@ async fn foto_velha_scan(
     )
     .await
 }
+
+/// "1 KB" gravado no índice é a marca de tamanho desconhecido das fontes BR.
+#[test]
+fn indice_nao_devolve_o_tamanho_sentinela() {
+    let mut row = release("a", true, true, "1080p", "vacatorrent");
+    row.size = Some(1_024);
+    assert_eq!(
+        super::super::native_index_wire::release_to_raw(&row, false).size_bytes,
+        None
+    );
+    row.size = Some(2_000_000_000);
+    assert_eq!(
+        super::super::native_index_wire::release_to_raw(&row, false).size_bytes,
+        Some(2_000_000_000.0)
+    );
+}

@@ -18,7 +18,7 @@ use adom_sources::{JackettClient, JackettMediaType, JackettRawItem, QueryOutcome
 use crate::internal_types::TaskScope;
 use crate::orchestrator::collect::{jackett_only, CollectBatch, CollectJob, Collector};
 use crate::orchestrator::jackett_live::live_state_from_outcomes;
-use crate::raw_item::RawItem;
+use crate::raw_item::{known_size, RawItem};
 
 #[path = "jackett_collector_env.rs"]
 // `pub(crate)` só pela PONTE DE PARIDADE: o teste do `adom-server`
@@ -342,7 +342,7 @@ pub(crate) fn raw_from_jackett(item: JackettRawItem) -> RawItem {
         info_hash: item.info_hash,
         published_at: item.published_at.map(|ms| ms as f64),
         seeders: item.seeders,
-        size_bytes: item.size,
+        size_bytes: known_size(item.size),
         indexer: Some(item.indexer).filter(|s| !s.is_empty()),
         sources,
         is_br: item.is_br,

@@ -48,7 +48,7 @@ fn mapa_usa_o_tracker_como_identidade_e_preserva_campos() {
         magnet: Some("magnet:?xt=urn:btih:ABCDEF0123456789ABCDEF0123456789ABCDEF01&dn=x".into()),
         info_hash: Some("ABCDEF0123456789ABCDEF0123456789ABCDEF01".into()),
         seeders: Some(10.0),
-        size: Some(1_000.0),
+        size: Some(1_000_000.0),
         tracker: Some(" Nyaa ".into()),
     });
     assert_eq!(raw.indexer.as_deref(), Some("Nyaa"));
@@ -61,7 +61,7 @@ fn mapa_usa_o_tracker_como_identidade_e_preserva_campos() {
     );
     assert_eq!(raw.title_text(), "The Matrix 1999 1080p");
     assert_eq!(raw.seeders, Some(10.0));
-    assert_eq!(raw.size_bytes, Some(1_000.0));
+    assert_eq!(raw.size_bytes, Some(1_000_000.0));
     assert!(!raw.is_br, "Prowlarr não marca isBr; o build decide");
     assert_ne!(raw.indexer.as_deref(), Some("prowlarr"));
 }
@@ -75,14 +75,14 @@ fn mapa_sem_tracker_nao_inventa_indexer() {
         magnet: None,
         info_hash: Some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()),
         seeders: Some(3.0),
-        size: Some(2_000.0),
+        size: Some(2_000_000.0),
         tracker: Some("   ".into()),
     });
     assert_eq!(raw.indexer, None);
     assert_eq!(raw.tracker, None);
     assert!(raw.sources.is_empty());
     assert_eq!(raw.seeders, Some(3.0));
-    assert_eq!(raw.size_bytes, Some(2_000.0));
+    assert_eq!(raw.size_bytes, Some(2_000_000.0));
 }
 
 /// `indexerId` numérico também vira identidade (é o que o `||` do TS faz).

@@ -21,7 +21,7 @@ use adom_core::{
     WorkTarget,
 };
 
-use crate::raw_item::{raw_item_from_value, RawItem};
+use crate::raw_item::{known_size, raw_item_from_value, RawItem};
 
 use super::finish::SearchInput;
 use super::index_metrics as metrics;
@@ -53,7 +53,7 @@ fn raw_item_from_fallback(item: &FallbackItem) -> RawItem {
         info_hash: Some(item.info_hash.clone()),
         magnet: item.magnet.clone(),
         seeders: Some(item.seeders as f64),
-        size_bytes: item.size.map(|size| size as f64),
+        size_bytes: known_size(item.size.map(|size| size as f64)),
         indexer: Some(item.indexer.clone()),
         tracker: (!item.tracker.is_empty()).then(|| item.tracker.clone()),
         is_br: item.is_br,

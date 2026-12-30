@@ -350,3 +350,14 @@ fn indexer_em_branco_e_ignorado_e_chave_normalizada() {
     assert!(state.failed.is_empty(), "id vazio não vira indexer");
     assert!(state.empty.contains("yts"), "chave trim+lowercase");
 }
+
+/// "1 KB" vindo do resolver BR é tamanho desconhecido, nunca `💾 1.00 KB`.
+#[test]
+fn jackett_descarta_o_tamanho_sentinela() {
+    let mut sentinel = item("Série 1ª Temporada E01 [1080p DUBLADO]");
+    sentinel.size = Some(1_024.0);
+    assert_eq!(raw_from_jackett(sentinel).size_bytes, None);
+    let mut real = item("Filme 1080p");
+    real.size = Some(5_000_000_000.0);
+    assert_eq!(raw_from_jackett(real).size_bytes, Some(5_000_000_000.0));
+}

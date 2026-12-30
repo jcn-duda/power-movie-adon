@@ -34,7 +34,7 @@ use crate::orchestrator::collect::{CollectBatch, CollectJob, Collector};
 use crate::orchestrator::jackett_collector::process_title_precision_tail_cut;
 use crate::orchestrator::jackett_live::relevant_count;
 use crate::orchestrator::live_state::LiveBatchState;
-use crate::raw_item::RawItem;
+use crate::raw_item::{known_size, RawItem};
 
 /// Chave do estado vivo da fonte. O Prowlarr é UMA consulta (como o Mico):
 /// não há como atribuir falha/vazio a um tracker específico sem inventar.
@@ -193,7 +193,7 @@ fn raw_from_prowlarr(item: ProwlarrRawItem) -> RawItem {
         magnet: item.magnet,
         info_hash: item.info_hash,
         seeders: item.seeders,
-        size_bytes: item.size,
+        size_bytes: known_size(item.size),
         indexer: tracker.map(str::to_string),
         tracker: tracker.map(str::to_string),
         sources,
