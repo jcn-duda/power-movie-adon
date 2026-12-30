@@ -8,6 +8,8 @@
 
 use adom_crawl::profile_parsers::ResolverLink;
 
+use adom_crawl::site_profiles::site_network_config;
+
 use super::*;
 use crate::common::http_date::date_utc_ms;
 use crate::common::{SearchItem, SitePost};
@@ -19,6 +21,32 @@ const DETALHE: &str = include_str!("../../tests/fixtures/torrentgalaxy_detail.ht
 /// relativa não depender do relógio do teste.
 fn agora() -> i64 {
     date_utc_ms(2026, 9, 24)
+}
+
+/// Página de espera REAL da busca sem cookie (2026-12-29, 374 bytes).
+const ESPERA: &str = r#"<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Searching...</title><script>document.cookie="tgok=1; path=/; max-age=2592000; SameSite=Lax";if(document.cookie.indexOf("tgok=")>=0){location.reload()}else{document.write("Please allow cookies for this site to use search.")}</script><noscript>Please enable JavaScript to use search.</noscript>"#;
+
+/// Todo host do TGx leva o cookie da busca; os outros sites não ganham jar.
+#[test]
+fn busca_leva_o_cookie_so_no_torrentgalaxy() {
+    let tgx = site_network_config("torrentgalaxy-cardigann").expect("perfil do TGx");
+    let jar = cookie_jar(tgx).expect("jar do TGx");
+    for host in &tgx.candidate_hosts {
+        assert_eq!(jar.headers_for(host).as_deref(), Some("tgok=1"), "{host}");
+    }
+    assert_eq!(jar.headers_for("exemplo.com"), None);
+    let nerd = site_network_config("nerdfilmes").expect("perfil do Nerd");
+    assert!(cookie_jar(nerd).is_none());
+}
+
+/// A página de espera é reconhecida; a listagem e o post reais não.
+#[test]
+fn pagina_de_espera_nao_passa_por_lista_vazia() {
+    assert!(is_cookie_gate(ESPERA));
+    assert!(!is_cookie_gate(include_str!(
+        "../../tests/fixtures/torrentgalaxy_listing.html"
+    )));
+    assert!(!is_cookie_gate(DETALHE));
 }
 
 /// O magnet sai da página de detalhe — o PRIMEIRO, que é o do botão

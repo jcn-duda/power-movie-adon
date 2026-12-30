@@ -15,7 +15,7 @@ use crate::common::{SearchItem, SitePost};
 use crate::listing_parsers::torrentgalaxy::parse_rows;
 use crate::profile::ResolverProfile;
 use crate::search_select;
-use crate::sites::torrentgalaxy::{clean_title, relative_to_date};
+use crate::sites::torrentgalaxy::{clean_title, is_cookie_gate, relative_to_date};
 
 /// Agora em ms: a data relativa do TGx ("1 month, 4 weeks") é convertida
 /// contra este instante.
@@ -39,6 +39,11 @@ pub async fn search_items(
     let year = search_select::requested_year(query);
     let normalized = search_select::normalize_query(query, rules);
     let html = profile.search_html(&normalized).await?;
+    if is_cookie_gate(&html) {
+        // Fora do cache: a próxima busca tem de perguntar de novo ao site.
+        profile.search_cache.clear().await;
+        return Err("cookie_gate:torrentgalaxy".to_string());
+    }
     let rows = parse_rows(&html, &profile.selector.url());
     let now = now_ms();
     let mut items: Vec<SearchItem> = Vec::new();

@@ -26,8 +26,10 @@
 
 use std::sync::LazyLock;
 
+use adom_crawl::net::CookieJar;
 use adom_crawl::profile_parsers::ResolverLink;
 use adom_crawl::resolver_text::escape_html;
+use adom_crawl::site_profiles::SiteNetworkConfig;
 use regex::Regex;
 use url::Url;
 
@@ -108,6 +110,35 @@ fn sanitize_term(query: &str) -> String {
         .map(|c| if c == ':' { ' ' } else { c })
         .collect();
     RE_SPACES.replace_all(&swapped, " ").trim().to_string()
+}
+
+// ─── cookie da busca ────────────────────────────────────────────────────
+
+/// Cookie que a busca exige desde 2026-12: sem ele `/get-posts` responde 200
+/// com 374 bytes ("Searching...") cujo script grava `tgok=1` e recarrega. O
+/// valor é fixo e vem no próprio HTML; a página de detalhe não o cobra.
+const SEARCH_COOKIE: &str = "tgok=1";
+
+/// Jar com o cookie da busca em todos os hosts do TGx (o `.one` redireciona
+/// para o `.online` e o jar não leva cookie entre hosts). `None` nos outros
+/// sites: o fetch deles não muda.
+pub fn cookie_jar(network: &SiteNetworkConfig) -> Option<CookieJar> {
+    if network.site_id != "torrentgalaxy-cardigann" {
+        return None;
+    }
+    let seed = network
+        .candidate_hosts
+        .iter()
+        .flat_map(|host| [host.clone(), format!("www.{host}")])
+        .map(|host| (host, SEARCH_COOKIE.to_string()))
+        .collect();
+    Some(CookieJar::with_seed(seed))
+}
+
+/// A página de espera no lugar da listagem. Sem esta guarda, mudar o cookie do
+/// site voltaria a dar 200 com lista vazia e o indexer seguiria `online`.
+pub fn is_cookie_gate(html: &str) -> bool {
+    html.len() < 4096 && html.contains("document.cookie") && html.contains("location.reload")
 }
 
 // ─── magnet ─────────────────────────────────────────────────────────────

@@ -314,7 +314,7 @@ impl ResolverProfile {
             user_agent: self.network.user_agent.clone(),
             accept: HTML_ACCEPT.to_string(),
             headers,
-            cookie_jar: None,
+            cookie_jar: crate::sites::torrentgalaxy::cookie_jar(&self.network),
             on_request: None,
         };
         match fetch_follow_redirects(url, opts).await {
