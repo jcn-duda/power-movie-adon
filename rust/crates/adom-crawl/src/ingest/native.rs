@@ -17,8 +17,8 @@ use std::time::Duration;
 
 use adom_core::dedupe_names;
 use adom_sources::{
-    identify, IdentifyInput, IdentifyOutcome, IdentifyResult, MemoryMetaStore, MetaStore,
-    SearchWorkType, SourcesConfig, Titles, TmdbClient,
+    identify, CinemetaClient, IdentifyInput, IdentifyOutcome, IdentifyResult, MediaType,
+    MemoryMetaStore, MetaStore, SearchWorkType, SourcesConfig, Titles, TmdbClient,
 };
 use adom_store::MetaCacheStore;
 use reqwest::Client;
@@ -28,18 +28,20 @@ use super::catalog::{
     BoxFuture, IdentifyRequest, IdentifyVerdict, ObraCatalog, PageVerdict, StreamInvalidator,
     WorkNames,
 };
+use super::fallback::fallback_names;
 use super::CrawlObra;
 
 // ─── Catálogo TMDB ───────────────────────────────────────────────────────────
 
-/// Identificação e nomes pelo TMDB nativo.
+/// Identificação e nomes pelo TMDB nativo, com o Cinemeta de plano B dos nomes.
 pub struct TmdbCatalog {
     client: Arc<TmdbClient>,
+    cinemeta: CinemetaClient,
 }
 
 impl TmdbCatalog {
-    pub fn new(client: Arc<TmdbClient>) -> Self {
-        Self { client }
+    pub fn new(client: Arc<TmdbClient>, cinemeta: CinemetaClient) -> Self {
+        Self { client, cinemeta }
     }
 
     /// Cliente de produção: `TMDB_API_KEY`/`TMDB_*` do ambiente e o `cache.db`
@@ -54,8 +56,10 @@ impl TmdbCatalog {
                 Arc::new(MemoryMetaStore::new())
             }
         };
+        let cinemeta =
+            CinemetaClient::new(config.cinemeta, &config.user_agent, Arc::clone(&store))?;
         let client = TmdbClient::new(config.tmdb, &config.user_agent, store)?;
-        Ok(Self::new(Arc::new(client)))
+        Ok(Self::new(Arc::new(client), cinemeta))
     }
 
     /// Sem chave não há identificação NEM nomes: a fiação não liga a ingestão
@@ -85,6 +89,20 @@ impl ObraCatalog for TmdbCatalog {
                 .get_titles(&obra.imdb, obra.kind.is_series(), deadline)
                 .await?;
             names_of(&titles)
+        })
+    }
+
+    fn fallback_names<'a>(&'a self, obra: &'a CrawlObra) -> BoxFuture<'a, Option<WorkNames>> {
+        Box::pin(async move {
+            let kind = if obra.kind.is_series() {
+                MediaType::Series
+            } else {
+                MediaType::Movie
+            };
+            let deadline =
+                adom_sources::now_ms() + self.cinemeta.config().request_timeout_ms as i64;
+            let meta = self.cinemeta.get_meta(kind, &obra.imdb, deadline).await?;
+            fallback_names(obra, &meta)
         })
     }
 }
@@ -127,8 +145,8 @@ pub(super) fn verdict_of(result: IdentifyResult) -> IdentifyVerdict {
 
 /// Nomes de busca a partir do `Titles` do cliente.
 ///
-/// Mesma ordem do `resolveSearchNames` do TS sem o `meta.name` (o Cinemeta não
-/// participa do caminho de raspagem): en → pt → original → aliases BR, com o
+/// Mesma ordem do `resolveSearchNames` do TS sem o `meta.name` (na raspagem o
+/// Cinemeta só entra como plano B, em `fallback.rs`): en → pt → original → aliases BR, com o
 /// `dedupe_names` do núcleo (normaliza acento/caixa/pontuação). Sem nenhum
 /// nome devolve `None` — o `record` transforma isso em falha retentável, como
 /// no Node.

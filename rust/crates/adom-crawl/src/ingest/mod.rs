@@ -37,6 +37,8 @@
 //! barreira → índice → transição BR).
 
 mod catalog;
+// Nomes pelo Cinemeta quando o TMDB não conhece a obra.
+mod fallback;
 mod locate;
 // Adaptadores de produção das costuras: TMDB nativo e a ponte admin do
 // `streams.db` do gateway (o sidecar é outro processo).

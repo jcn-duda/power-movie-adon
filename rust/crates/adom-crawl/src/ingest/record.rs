@@ -111,7 +111,8 @@ where
     /// `get_titles` funde as duas em `None` (as ~540 `catalogo-sem-nomes`
     /// definitivas vieram daí). A sonda [`Ingest::catalog_health`] separa:
     /// indisponível volta [`IngestError::CatalogUnavailable`] (retentável,
-    /// sem veredito); de pé, permanece [`IngestError::CatalogNoNames`].
+    /// sem veredito); de pé, tenta o plano B ([`ObraCatalog::fallback_names`]) e
+    /// só então permanece [`IngestError::CatalogNoNames`].
     pub(super) async fn names_for(&self, obra: &CrawlObra) -> Result<WorkNames, IngestError> {
         if let Some(names) = self.catalog.names(obra).await {
             if !names.names.is_empty() {
@@ -120,7 +121,10 @@ where
         }
         match self.catalog_health(obra).await {
             CatalogHealth::Indisponivel => Err(IngestError::CatalogUnavailable),
-            CatalogHealth::DePe => Err(IngestError::CatalogNoNames),
+            // O TMDB respondeu e não conhece a obra: o segundo catálogo decide.
+            CatalogHealth::DePe => (self.catalog.fallback_names(obra).await)
+                .filter(|names| !names.names.is_empty())
+                .ok_or(IngestError::CatalogNoNames),
         }
     }
 
@@ -294,103 +298,5 @@ fn filter_kept(
 }
 
 #[cfg(test)]
-mod catalogo_tests {
-    use adom_core::WorkTarget;
-    use adom_store::{MagnetBankStore, ReleaseIndexStore};
-
-    use super::super::tests_harness::RecordingInvalidator;
-    use super::super::{
-        BoxFuture, CrawlObra, IdentifyRequest, IdentifyVerdict, Ingest, IngestError, NativeStore,
-        ObraCatalog, WorkKind, WorkNames,
-    };
-
-    type CatalogoDeTeste = Ingest<NativeStore, CatalogoSonda, RecordingInvalidator>;
-
-    /// Obra como `apply_page` monta de uma página com IMDb, título e ano.
-    fn obra() -> CrawlObra {
-        CrawlObra {
-            imdb: "tt777".to_string(),
-            title: "Filme Teste".to_string(),
-            year: Some(2024),
-            kind: WorkKind::Movie,
-        }
-    }
-
-    /// `names` falha sempre (como o `get_titles` fundindo miss e transitório);
-    /// o veredito do `identify` é configurável — é a distinção exigida.
-    struct CatalogoSonda {
-        verdict: IdentifyVerdict,
-    }
-
-    impl ObraCatalog for CatalogoSonda {
-        fn identify<'a>(&'a self, _request: &'a IdentifyRequest) -> BoxFuture<'a, IdentifyVerdict> {
-            let verdict = self.verdict.clone();
-            Box::pin(async move { verdict })
-        }
-
-        fn names<'a>(&'a self, _obra: &'a CrawlObra) -> BoxFuture<'a, Option<WorkNames>> {
-            Box::pin(async move { None })
-        }
-    }
-
-    /// `names_for` falha antes de qualquer escrita: o banco nem é tocado.
-    fn ingest_com(verdict: IdentifyVerdict) -> CatalogoDeTeste {
-        let store = NativeStore::new(
-            MagnetBankStore::open_memory().expect("magnets.db em memória"),
-            ReleaseIndexStore::open_memory().expect("idx em memória"),
-        );
-        Ingest::new(
-            store,
-            CatalogoSonda { verdict },
-            RecordingInvalidator::default(),
-        )
-    }
-
-    /// A falha de `record` (para na primeira cerca: nomes do catálogo).
-    async fn falha(ingest: &CatalogoDeTeste, obra: &CrawlObra) -> IngestError {
-        ingest
-            .record(
-                "hdr",
-                obra,
-                &[],
-                WorkTarget {
-                    season: None,
-                    episode: None,
-                },
-                Default::default(),
-                1_000,
-            )
-            .await
-            .unwrap_err()
-    }
-
-    /// TMDB fora na falta de nomes: erro DISTINTO e retentável, sem gravar
-    /// veredito — a causa raiz das ~540 definitivas.
-    #[tokio::test]
-    async fn tmdb_fora_na_falta_de_nomes_e_retentavel_distinto() {
-        let ingest = ingest_com(IdentifyVerdict::unavailable("tmdb-indisponivel"));
-        let err = falha(&ingest, &obra()).await;
-        assert_eq!(err, IngestError::CatalogUnavailable);
-        assert!(err.retryable(), "TMDB fora volta com backoff");
-        assert_eq!(err.as_str(), "catalogo-indisponivel");
-    }
-
-    /// Obra realmente sem nomes (catálogo de pé): continua como hoje.
-    #[tokio::test]
-    async fn obra_realmente_sem_nomes_continua_sem_nomes() {
-        let ingest = ingest_com(IdentifyVerdict::identified("tt777"));
-        let err = falha(&ingest, &obra()).await;
-        assert_eq!(err, IngestError::CatalogNoNames);
-        assert_eq!(err.as_str(), "catalogo-sem-nomes");
-    }
-
-    /// Sonda cega (sem ano): não consulta, mantém o veredito de hoje.
-    #[tokio::test]
-    async fn sonda_cega_sem_ano_nao_decide() {
-        let mut obra = obra();
-        obra.year = None;
-        let ingest = ingest_com(IdentifyVerdict::unavailable("nao-consultado"));
-        let err = falha(&ingest, &obra).await;
-        assert_eq!(err, IngestError::CatalogNoNames);
-    }
-}
+#[path = "record_catalog_tests.rs"]
+mod catalogo_tests;

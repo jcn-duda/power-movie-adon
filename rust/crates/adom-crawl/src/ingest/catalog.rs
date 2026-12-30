@@ -157,6 +157,12 @@ pub trait ObraCatalog: Send + Sync {
     /// Nomes (e ano) do catálogo para a obra JÁ identificada. `None` = sem
     /// nomes (o filtro não roda).
     fn names<'a>(&'a self, obra: &'a CrawlObra) -> BoxFuture<'a, Option<WorkNames>>;
+
+    /// Nomes de um segundo catálogo. Só é chamado com o principal DE PÉ e sem
+    /// a obra; indisponibilidade continua retentável, nunca cai aqui.
+    fn fallback_names<'a>(&'a self, _obra: &'a CrawlObra) -> BoxFuture<'a, Option<WorkNames>> {
+        Box::pin(async { None })
+    }
 }
 
 /// Invalidação da lista de streams de UMA obra. `false` = não invalidou (o
