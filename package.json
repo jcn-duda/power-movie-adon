@@ -375,6 +375,7 @@
     "test/configure-app-key.test.js",
     "test/configure-tv-code.test.js",
     "test/tv-code.test.js",
-    "test/addon-packs.test.js"
+    "test/addon-packs.test.js",
+    "test/imdb-links.test.js"
   ]
 }

@@ -93,7 +93,12 @@ test('ações: adiciona com o nome do manifest, avisa quando não confere e recu
     assert.equal((await call(actions, 'packAddonAdd', { code: '4829135', url })).status, 400, url);
   }
   assert.equal((await call(actions, 'packAddonAdd', { code: '0000000', url: A })).status, 400);
-  assert.equal((await call(actions, 'packDelete', { code: '4829135' })).json.packs.length, 0);
+  const renewed = await call(actions, 'packRenew', { code: '4829135' });
+  assert.equal(renewed.json.code, '7000001', 'código em uso é sorteado de novo');
+  assert.equal(renewed.json.packs[0].addons.length, 2, 'a lista continua');
+  assert.equal(store.find('4829135'), undefined, 'o código antigo para de funcionar');
+  assert.equal((await call(actions, 'packRenew', { code: '4829135' })).status, 400);
+  assert.equal((await call(actions, 'packDelete', { code: '7000001' })).json.packs.length, 0);
 });
 
 test('conferência do manifest: redireciona com guarda, HTML não reprova, JSON alheio reprova', async () => {
@@ -151,10 +156,11 @@ test('painel: aba, código legível e aviso de link com configuração', () => {
   assert.equal(hasEmbeddedConfig(B), true);
   const card = (url: string) => vnodeText(PackCard({
     pack: { code: '4829135', name: 'Pacote', addons: [{ url, name: 'X', adult: true }] },
-    pending: false, url: '', onUrl() {}, onAdd() {}, onRemove() {}, onDelete() {},
+    pending: false, url: '', onUrl() {}, onAdd() {}, onRemove() {}, onRenew() {}, onDelete() {},
   }));
   assert.match(card(A), /482 9135/);
   assert.match(card(A), /\+18/);
+  assert.match(card(A), /Mudar código/);
   assert.doesNotMatch(card(A), /usarão a sua/);
   assert.match(card(B), /usarão a sua/);
 });

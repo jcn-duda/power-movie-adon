@@ -853,6 +853,12 @@ montadas em `register.ts` antes do `/:userConfig`):
   conta. O manifest é conferido na entrada (`addon-manifest-probe.ts`, com
   guarda SSRF a cada salto); se o addon barra servidor, entra como "não
   conferido". Código de pacote no `/tv-code` responde 409 com a orientação.
+  "Mudar código" (`pack-renew`) troca o código e mantém a lista.
+- **`/imdb-link/<token>`** (`src/routes/imdb-link.ts`): 204/404 para o servidor
+  do IMDb (repo `imdb-proxy`) saber se um link fixo vale. O link de uso único
+  dele não serve em pacote; os fixos nascem e são cancelados na aba **Pacotes**
+  (ações `imdb-link*`, dados em `src/utils/imdb-links.ts`, `cfg:v1:imdbLinks`).
+  Cancelar barra instalação nova, não quem já instalou.
 - **`/app/latest.json`** e **`/app/files/<nome>`** (`src/routes/app-updates.ts`):
   versão publicada e instaladores (APK/EXE/TPK) de `APP_UPDATE_DIR`
   (padrão `data/app-updates`, no volume), só com

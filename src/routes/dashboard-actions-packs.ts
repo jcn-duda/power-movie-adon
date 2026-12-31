@@ -66,6 +66,8 @@ function makePackActions({ store = packs, probe = probeManifest }: PackActionDep
   const packAddonRemove = (deps: ActionDeps) =>
     reply(deps, store.removeAddon(field(deps.req, 'code'), field(deps.req, 'url')), 'addon_remove');
 
+  const packRenew = (deps: ActionDeps) => reply(deps, store.renewCode(field(deps.req, 'code')), 'renew');
+
   const packDelete = ({ services, req, res, action }: ActionDeps) => {
     if (!store.remove(field(req, 'code'))) {
       return res.status(400).json({ ok: false, action, error: 'não foi possível apagar o pacote' });
@@ -74,9 +76,9 @@ function makePackActions({ store = packs, probe = probeManifest }: PackActionDep
     return res.json({ ok: true, action, packs: store.list() });
   };
 
-  return { packsGet, packCreate, packAddonAdd, packAddonRemove, packDelete };
+  return { packsGet, packCreate, packAddonAdd, packAddonRemove, packRenew, packDelete };
 }
 
-const { packsGet, packCreate, packAddonAdd, packAddonRemove, packDelete } = makePackActions();
+const { packsGet, packCreate, packAddonAdd, packAddonRemove, packRenew, packDelete } = makePackActions();
 
-export { makePackActions, packsGet, packCreate, packAddonAdd, packAddonRemove, packDelete };
+export { makePackActions, packsGet, packCreate, packAddonAdd, packAddonRemove, packRenew, packDelete };

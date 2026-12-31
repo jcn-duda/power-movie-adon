@@ -2,6 +2,7 @@ import { html, useState, useEffect } from './vendor/preact.js';
 import { Card } from './kit.js';
 import { useAction, actionError, type ActionRequest } from './action.js';
 import { TextField, Button, FormActions } from './form.js';
+import { ViewImdbLinks } from './view-imdb-links.js';
 
 /**
  * Aba Pacotes: listas de addons da "Instalação fácil" do app. O operador cola
@@ -37,10 +38,11 @@ export interface PackCardProps {
   onUrl: (value: string) => void;
   onAdd: () => void;
   onRemove: (addon: PackAddonRow) => void;
+  onRenew: () => void;
   onDelete: () => void;
 }
 
-export function PackCard({ pack, pending, url, onUrl, onAdd, onRemove, onDelete }: PackCardProps) {
+export function PackCard({ pack, pending, url, onUrl, onAdd, onRemove, onRenew, onDelete }: PackCardProps) {
   const embedded = pack.addons.some((addon) => hasEmbeddedConfig(addon.url));
   const badge = pack.addons.length
     ? { text: `${pack.addons.length} ADDON(S)`, variant: 'ok' as const }
@@ -48,6 +50,9 @@ export function PackCard({ pack, pending, url, onUrl, onAdd, onRemove, onDelete 
   return html`
     <${Card} title=${pack.name} badge=${badge}>
       <p>Código no app: <strong style="font-size: 1.5em; letter-spacing: 0.08em;">${formatCode(pack.code)}</strong></p>
+      <${FormActions}>
+        <${Button} pending=${pending} onClick=${onRenew}>Mudar código</${Button}>
+      </${FormActions}>
       ${pack.addons.length ? html`
         <table class="painel-table">
           <tbody>
@@ -146,6 +151,12 @@ export function ViewPacotes() {
         onUrl=${(value: string) => setUrls((prev: Record<string, string>) => ({ ...prev, [pack.code]: value }))}
         onAdd=${() => { void add(pack); }}
         onRemove=${(addon: PackAddonRow) => { void send({ action: 'pack-addon-remove', body: { code: pack.code, url: addon.url }, successToast: 'Addon retirado' }); }}
+        onRenew=${() => { void send({
+          action: 'pack-renew',
+          body: { code: pack.code },
+          confirm: { title: 'Mudar código', message: `Mudar o código de "${pack.name}"?`, detail: `O ${formatCode(pack.code)} deixa de funcionar. A lista continua igual, e quem já instalou não perde nada.`, confirmLabel: 'Mudar código', danger: true },
+          successToast: 'Código mudado',
+        }); }}
         onDelete=${() => { void send({
           action: 'pack-delete',
           body: { code: pack.code },
@@ -154,6 +165,7 @@ export function ViewPacotes() {
         }); }}
       />
     `)}
+    <${ViewImdbLinks} />
     </div>
   `;
 }

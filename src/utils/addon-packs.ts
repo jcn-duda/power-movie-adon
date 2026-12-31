@@ -87,16 +87,21 @@ function makePackStore(deps: PackStoreDeps = {}) {
     return write(packs) ? { ok: true, pack } : { ok: false, error: 'não foi possível gravar o pacote' };
   };
 
+  /** Código ainda não usado, ou '' se o sorteio não achou um livre. */
+  const freeCode = (packs: AddonPack[]): string => {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const candidate = nextCode();
+      if (PACK_CODE.test(candidate) && !packs.some((pack) => pack.code === candidate)) return candidate;
+    }
+    return '';
+  };
+
   const create = (rawName: unknown): PackResult => {
     const name = text(rawName, MAX_NAME);
     if (!name) return { ok: false, error: 'dê um nome ao pacote' };
     const packs = list();
     if (packs.length >= MAX_PACKS) return { ok: false, error: `limite de ${MAX_PACKS} pacotes` };
-    let code = '';
-    for (let attempt = 0; attempt < 20 && !code; attempt++) {
-      const candidate = nextCode();
-      if (PACK_CODE.test(candidate) && !packs.some((pack) => pack.code === candidate)) code = candidate;
-    }
+    const code = freeCode(packs);
     if (!code) return { ok: false, error: 'não foi possível gerar o código' };
     const pack: AddonPack = { code, name, createdAt: now(), addons: [] };
     return write([...packs, pack]) ? { ok: true, pack } : { ok: false, error: 'não foi possível gravar o pacote' };
@@ -116,13 +121,21 @@ function makePackStore(deps: PackStoreDeps = {}) {
     return null;
   });
 
+  /** Troca o código e mantém a lista; o código antigo deixa de funcionar. */
+  const renewCode = (code: string) => update(code, (pack) => {
+    const next = freeCode(list());
+    if (!next) return 'não foi possível gerar o código';
+    pack.code = next;
+    return null;
+  });
+
   const remove = (code: string): boolean => {
     const packs = list();
     const next = packs.filter((pack) => pack.code !== code);
     return next.length !== packs.length && write(next);
   };
 
-  return { list, find, create, addAddon, removeAddon, remove };
+  return { list, find, create, addAddon, removeAddon, renewCode, remove };
 }
 
 export type PackStore = ReturnType<typeof makePackStore>;
