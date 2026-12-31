@@ -18,6 +18,7 @@ import { ViewCache } from './view-cache.js';
 import { ViewLimpeza } from './view-limpeza.js';
 import { ViewMagnets } from './view-magnets.js';
 import { ViewDiagnostico } from './view-diagnostico.js';
+import { ViewPacotes } from './view-pacotes.js';
 import { ToastStack } from './toast.js';
 import { ConfirmHost } from './confirm.js';
 import { configFieldId } from './config-model.js';
@@ -49,7 +50,7 @@ function focusConfigField(element: HTMLElement): void {
 // Abas válidas: o hash (`/painel#diagnostico`) abre direto na aba e o clique a
 // atualiza — os atalhos legados apontam para `#chupim`/`#colhedor`. Hash fora
 // da lista é ignorado (nunca troca a aba por um valor arbitrário da URL).
-export const TAB_IDS = ['saude', 'conta', 'gate', 'colhedor', 'raspagens', 'sonda', 'chupim', 'cache', 'limpeza', 'magnets', 'diagnostico'] as const;
+export const TAB_IDS = ['saude', 'conta', 'gate', 'colhedor', 'raspagens', 'sonda', 'chupim', 'cache', 'limpeza', 'magnets', 'pacotes', 'diagnostico'] as const;
 
 export function tabFromHash(fallback: string): string {
   if (typeof window === 'undefined') return fallback;
@@ -234,6 +235,12 @@ export function App(props: AppProps) {
           Magnets
         </button>
         <button
+          class=${'painel-tab-btn' + (activeTab === 'pacotes' ? ' active' : '')}
+          onClick=${() => selectTab('pacotes')}
+        >
+          Pacotes
+        </button>
+        <button
           class=${'painel-tab-btn' + (activeTab === 'diagnostico' ? ' active' : '')}
           onClick=${() => selectTab('diagnostico')}
         >
@@ -280,6 +287,8 @@ export function App(props: AppProps) {
             <${ViewLimpeza} catalog=${p.catalog} conta=${p.conta} debrid=${p.debrid} />
           ` : activeTab === 'magnets' ? html`
             <${ViewMagnets} magnetdb=${p.magnetdb} magnetBank=${p.magnetBank} />
+          ` : activeTab === 'pacotes' ? html`
+            <${ViewPacotes} />
           ` : activeTab === 'diagnostico' ? html`
             <${ViewDiagnostico} debrid=${p.debrid} indexerRequest=${indexerRequest} />
           ` : null}

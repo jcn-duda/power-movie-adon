@@ -5,6 +5,7 @@ import { makeMagnetBankTransferHandlers } from './magnet-bank-transfer.js';
 import { registerInternalActivity } from './internal-activity.js';
 import { originOf } from './origin.js';
 import { makeTvCodeHandlers } from './tv-code.js';
+import { makeAddonPackHandlers } from './addon-pack.js';
 import { createAftvResolver } from '../utils/aftv-resolve.js';
 import { makeAppUpdateHandlers } from './app-updates.js';
 import { makeAddonRouter } from './addon-router.js';
@@ -58,6 +59,8 @@ function registerRoutes(app: express.Express, services: AppServices, addonInterf
   });
   app.post('/tv-code', express.text({ type: () => true, limit: '16kb' }), tvCode.create);
   app.get('/tv-code/:code', tvCode.lookup);
+  // Pacote da "Instalação fácil" do app: também antes do /:userConfig.
+  app.get('/addon-pack/:code', makeAddonPackHandlers().lookup);
   // Atualização do app Power Movie (token obrigatório): antes do /:userConfig.
   const appUpdates = makeAppUpdateHandlers(() => services.config.appUpdates);
   app.get('/app/latest.json', appUpdates.latest);
@@ -65,7 +68,8 @@ function registerRoutes(app: express.Express, services: AppServices, addonInterf
 
   app.get('/metrics.json', diagnosticHandlers.metrics);
   app.get('/dashboard-status.json', diagnosticHandlers.dashboardStatus);
-  app.post('/dashboard-action.json', express.json({ limit: '4kb' }), diagnosticHandlers.dashboardAction);
+  // 16kb: o link de addon dos pacotes leva a configuração inteira na URL.
+  app.post('/dashboard-action.json', express.json({ limit: '16kb' }), diagnosticHandlers.dashboardAction);
   app.get('/test-indexer.json', diagnosticHandlers.testIndexer);
   app.get('/test-resolver.json', diagnosticHandlers.testResolver);
   app.get('/debrid-status.json', diagnosticHandlers.debridStatus);
@@ -106,7 +110,7 @@ function registerRoutes(app: express.Express, services: AppServices, addonInterf
   app.get('/:userConfig/autofetch', (req, res) => res.redirect(302, `/${req.params.userConfig}/painel#chupim`));
   app.get('/:userConfig/harvester', (req, res) => res.redirect(302, `/${req.params.userConfig}/painel#colhedor`));
   app.get('/:userConfig/dashboard-status.json', diagnosticHandlers.dashboardStatus);
-  app.post('/:userConfig/dashboard-action.json', express.json({ limit: '4kb' }), diagnosticHandlers.dashboardAction);
+  app.post('/:userConfig/dashboard-action.json', express.json({ limit: '16kb' }), diagnosticHandlers.dashboardAction);
   app.get('/:userConfig/test-indexer.json', diagnosticHandlers.testIndexer);
   app.get('/:userConfig/test-resolver.json', diagnosticHandlers.testResolver);
   app.get('/:userConfig/metrics.json', diagnosticHandlers.metrics);

@@ -830,7 +830,7 @@ paralelo limitado (`CRAWL_MAX_PARALLEL`, default 3; Flare-sites numa faixa
 
 ## Código para TV e atualização do app
 
-Duas rotas do Node atendem o app Power Movie (fora do protocolo Stremio,
+Três rotas do Node atendem o app Power Movie (fora do protocolo Stremio,
 montadas em `register.ts` antes do `/:userConfig`):
 
 - **`/tv-code`** (`src/routes/tv-code.ts`): `POST` troca um manifest por um
@@ -844,6 +844,15 @@ montadas em `register.ts` antes do `/:userConfig`):
   troca o corpo de um 502 da origem pela página dela e o app perdia a mensagem.
   A AFTVnews barra todo cliente que não é navegador desde 2026-11-12
   (`cf-mitigated: challenge`); o contorno mora só aqui.
+- **`/addon-pack/<código>`** (`src/routes/addon-pack.ts`): pacote da "Instalação
+  fácil" do app, `{name, addons: [{name, url, adult}]}`. O operador monta na aba
+  **Pacotes** do `/painel` (ações `pack-*` em `dashboard-actions-packs.ts`,
+  dados em `src/utils/addon-packs.ts`, chave permanente `cfg:v1:addonPacks` no
+  SQLite). Ao contrário do `/tv-code`, não gasta uso nem expira: vale até apagar.
+  A lista é **pública** para quem tem o código: nunca ponha link com chave ou
+  conta. O manifest é conferido na entrada (`addon-manifest-probe.ts`, com
+  guarda SSRF a cada salto); se o addon barra servidor, entra como "não
+  conferido". Código de pacote no `/tv-code` responde 409 com a orientação.
 - **`/app/latest.json`** e **`/app/files/<nome>`** (`src/routes/app-updates.ts`):
   versão publicada e instaladores (APK/EXE/TPK) de `APP_UPDATE_DIR`
   (padrão `data/app-updates`, no volume), só com
@@ -858,7 +867,8 @@ do comando — mudar o `.env` durante o build não vale, recrie com
 `GET` de um código nosso com curl gasta um dos 2 usos.
 
 Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
-`test/app-updates.test.ts`, `test/configure-tv-code.test.ts`.
+`test/app-updates.test.ts`, `test/configure-tv-code.test.ts`,
+`test/addon-packs.test.ts`.
 
 ## Mapa dos arquivos (resumo)
 
@@ -873,7 +883,7 @@ Testes: `test/tv-code.test.ts`, `test/aftv-resolve.test.ts`,
 | Debrid | `src/debrid/` (um adaptador por serviço; `alldebrid*.ts` é família; `rd-*.ts`; `file-selector.ts`; `rust-remote.ts` é a ponte da checagem/conta/play no 8710). Warmer RD: nativo no gateway (`rust/crates/adom-server/src/rd_warmer*`, admin 8711: `/rd-warm`) e no Node só a ponte `utils/rd-warm-native.ts` |
 | Utils | `src/utils/` (`title-normalization.ts`, `trackers.ts`; `cache*.ts`, `magnetdb*.ts`, `magnet-bank-native.ts`, `release-index.ts` + `release-index-store.ts`, `native-kv.ts` e `sign.ts`) |
 | Clientes browser | `src/client/{configure,painel}/*.ts` (ESM nativo → `dist/src/public/client/`); `src/public/` é HTML/CSS servido cru |
-| App Power Movie | `src/routes/tv-code.ts` + `src/utils/aftv-resolve.ts` (código para TV, AFTVnews via FlareSolverr); `src/routes/app-updates.ts` + `src/config/app-updates.ts` (atualização do app) |
+| App Power Movie | `src/routes/tv-code.ts` + `src/utils/aftv-resolve.ts` (código para TV, AFTVnews via FlareSolverr); `src/routes/addon-pack.ts` + `src/utils/addon-packs.ts` (pacotes da Instalação fácil); `src/routes/app-updates.ts` + `src/config/app-updates.ts` (atualização do app) |
 | Resolvers BR | `rust/crates/adom-resolvers` (Rust); não há mais resolver em TS (oráculo no `esm`) |
 | Tipos / testes | `types/domain.d.ts`; `test/` (`helpers/stub.ts`, `e2e/e2e-harness.ts`) |
 | Infra | `Dockerfile`, `docker-compose.yml`, `scripts/entrypoint.sh`, `jackett-bludv/*.yml` |

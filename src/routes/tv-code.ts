@@ -18,6 +18,7 @@
 import { randomInt } from 'node:crypto';
 import type express from 'express';
 import type { AftvResult } from '../utils/aftv-resolve.js';
+import { packs } from '../utils/addon-packs.js';
 
 const CODE_TTL_MS = 30 * 60_000;
 const MAX_ENTRIES = 5_000;
@@ -65,6 +66,8 @@ interface TvCodeOptions {
   /** Teto da ida à AFTVnews (FlareSolverr), por IP e global. */
   aftvPerIp?: WindowLimit;
   aftvGlobal?: WindowLimit;
+  /** Código de pacote digitado no lugar errado (ver routes/addon-pack.ts). */
+  isPack?: (code: string) => boolean;
 }
 
 /**
@@ -122,6 +125,7 @@ function makeTvCodeHandlers(options: TvCodeOptions = {}) {
   // códigos aleatórios seguravam o solver e a busca degradava para todos.
   const allowAftvIp = createRateLimiter(options.aftvPerIp ?? { limit: 4, windowMs: 10 * 60_000 }, now);
   const allowAftvGlobal = createRateLimiter(options.aftvGlobal ?? { limit: 30, windowMs: 10 * 60_000 }, now);
+  const isPack = options.isPack ?? ((code: string) => Boolean(packs.find(code)));
   const byCode = new Map<string, Entry>();
   const byUrl = new Map<string, string>();
 
@@ -196,6 +200,11 @@ function makeTvCodeHandlers(options: TvCodeOptions = {}) {
     const code = String(req.params.code || '');
     const entry = CODE_PATTERN.test(code) ? byCode.get(code) : undefined;
     if (!entry || entry.expiresAt <= now()) {
+      // Sem isto o código do pacote gastaria uma ida à AFTVnews e voltaria
+      // como "não existe". O app mostra o `error` como veio.
+      if (CODE_PATTERN.test(code) && isPack(code)) {
+        return res.status(409).json({ error: 'Este código é de um pacote. Use o botão "Instalação fácil", em Addons.' });
+      }
       if (options.aftv && AFTV_CODE_PATTERN.test(code)) {
         const free = options.aftv.isCached?.(code) ?? false;
         // IP antes do global: o IP barrado não pode gastar a cota de todos.
@@ -217,4 +226,4 @@ function makeTvCodeHandlers(options: TvCodeOptions = {}) {
   return { create, lookup };
 }
 
-export { makeTvCodeHandlers, acceptableUrl, CODE_TTL_MS, MAX_USES };
+export { makeTvCodeHandlers, acceptableUrl, clientIp, createRateLimiter, CODE_TTL_MS, MAX_USES };

@@ -21,6 +21,7 @@ import { harvestPause, harvestDrain, harvestClearQueue, harvestConfigSet, harves
 // Varredura de mortos: ponte nativa da AllDebrid + ramo legado dos outros
 // serviços (extraído pela catraca de 400 linhas).
 import { sweepDead } from './dashboard-actions-sweep.js';
+import { packsGet, packCreate, packAddonAdd, packAddonRemove, packDelete } from './dashboard-actions-packs.js';
 // Warmer do RD: o dono da fila é o gateway (`/rd-warm`, admin 8711) e as ações
 // falam SÓ pela ponte. Sem snapshot a ponte devolve `native-unavailable` e o
 // painel reporta a falha — não existe mais warmer local para onde cair.
@@ -51,6 +52,7 @@ const DESTRUCTIVE_ACTIONS = new Set([
   'cleanup-apply',
   'manual-delete',
   'magnet-clear-bad',
+  'pack-delete',
 ]);
 
 // Teto da chave no corpo do teste de conta: credencial tem dezenas de
@@ -233,6 +235,10 @@ const ACTIONS: Record<string, ActionHandler> = {
   'magnet-summary': magnetSummary,
   'magnet-bank-summary': magnetBankSummary,
   'magnet-bank-search': magnetBankSearch,
+
+  // Pacotes da "Instalação fácil" do app: dashboard-actions-packs.js.
+  'packs-get': packsGet, 'pack-create': packCreate, 'pack-delete': packDelete,
+  'pack-addon-add': packAddonAdd, 'pack-addon-remove': packAddonRemove,
 
   'catalog-scan': async ({ services, res, action }) => {
     const result = await services.debrid.catalogScanEnv();
