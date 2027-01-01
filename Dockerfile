@@ -7,18 +7,18 @@
 
 FROM caddy:2-alpine AS caddy
 
-# Pin deliberado: v0.25.350 (digest de índice multi-arch, 2026-12; antes
-# v0.25.112-ls60, de 2026-12-08). O auto-update fica desligado em runtime
+# Pin deliberado: v0.25.407 (digest de índice multi-arch, 2027-01; antes
+# v0.25.350, de 2026-12). O auto-update fica desligado em runtime
 # (--NoUpdates no entrypoint), então subir de versão é trocar este digest e
 # rebuildar — nunca deixar o `latest` mudar o deploy sozinho. Depois do rebuild
 # confira no log que as definitions BR ainda carregam: "Loaded N Cardigann
 # indexers" e os ids na lista (bludv-cardigann, comandotorrents, nerdfilmes,
 # torrentdosfilmesv2, vacatorrent, redetorrent-cardigann,
 # apachetorrent-cardigann, hdrtorrent-cardigann, torrentgalaxy-cardigann).
-# EZTV: a 0.25.350 não traz `eztv.yml` (saiu do upstream) e some do catálogo
+# EZTV: desde a 0.25.350 não vem `eztv.yml` (saiu do upstream) e some do catálogo
 # automático (`JACKETT_INDEXERS` vazio). Sem substituto — não aposentar por
 # rename nem estacionar um arquivo que a imagem já não tem.
-FROM lscr.io/linuxserver/jackett@sha256:5ce159d4e2e974c48857a4d379e5de6ba5dd28463885837d38445ad28ef461cf AS jackett
+FROM lscr.io/linuxserver/jackett@sha256:88115b348119d5d40e2d73c9a08eb93692dc9e55939aeeef5f888817b0c5d196 AS jackett
 
 # Atualize o digest deliberadamente; nunca deixe uma mudança em `latest` alterar
 # o deploy sem revisão, como já fazemos com o Jackett acima. Pin: v3.5.2
